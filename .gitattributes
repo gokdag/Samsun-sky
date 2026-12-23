@@ -1,0 +1,3 @@
+# packed tiles: never convert line endings or try to diff them
+*.skt binary
+public/data/b/*.bin binary
