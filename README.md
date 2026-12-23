@@ -8,13 +8,21 @@ Fly a broom over the real province of Samsun, Türkiye, in the browser. The terr
 
 You need Node 22.12 or newer and a browser with WebGL 2. The project was developed and tested with Google Chrome on an Apple M4 Pro, and checked there in the engine of Safari.
 
-```bash
-npm install
-```
+The landscape itself is not in this repository: its 12,034 tiles (about 600 MB) are too large for plain Git. A fresh clone therefore needs three steps.
 
-```bash
-npm run dev
-```
+1. Get the code and its packages:
+
+   ```bash
+   git clone https://github.com/gokdag/Samsun-sky.git && cd Samsun-sky && npm install
+   ```
+
+2. Put the landscape into `public/data/t` and `public/data/b`. Either copy these two folders from a machine that has them, or [build them from the open data](#build-the-landscape). Without them the app has no terrain and no buildings to show.
+
+3. Start the app:
+
+   ```bash
+   npm run dev
+   ```
 
 Then open http://localhost:5188. For a production build:
 
@@ -24,7 +32,7 @@ npm run build && npm run preview
 
 The build ends up in `dist/` as plain files (about 620 MB), which any web server can host.
 
-The landscape (12,034 tiles, about 600 MB) is already in `public/data`. The app needs no API key. Only the live weather comes from other servers. Without a connection everything else works as usual.
+The app needs no API key. Only the live weather comes from other servers. Without a connection everything else works as usual.
 
 ## Controls
 
@@ -75,7 +83,7 @@ To meet Yelkovan right away, open http://localhost:5188/?yelkovan. That brings o
 npm test
 ```
 
-This runs the unit tests, the geography tests on the shipped tiles, and the browser tests. The browser tests need Google Chrome and start the app by themselves. They use recorded weather and ask none of the services. `npm run test:unit`, `npm run test:geo` and `npm run test:e2e` run one group each.
+This runs the unit tests, the geography tests on the landscape tiles, and the browser tests. Only the unit tests work without the landscape. The browser tests need Google Chrome and start the app by themselves. They use recorded weather and ask none of the services. `npm run test:unit`, `npm run test:geo` and `npm run test:e2e` run one group each.
 
 On a Mac with the Xcode command line tools, this tries the running app in Safari's engine, with real mouse and key events in an invisible window:
 
@@ -83,9 +91,9 @@ On a Mac with the Xcode command line tools, this tries the running app in Safari
 node tools/webkit.mjs
 ```
 
-## Rebuild the landscape
+## Build the landscape
 
-You only need this to change the data. `pipeline/` turns the downloads into tiles. It needs Python 3.9 or newer and about 17 GB of disk space for downloads and intermediate files.
+You need this once after cloning, unless you copy the tiles, and again to change the data. `pipeline/` turns the downloads into tiles. It needs Python 3.9 or newer and about 17 GB of disk space for downloads and intermediate files.
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r pipeline/requirements.txt
@@ -99,7 +107,7 @@ for s in osm dem chm s2 landcover heights buildings validation; do .venv/bin/pyt
 .venv/bin/python -I pipeline/textures.py && npm run data
 ```
 
-The OpenStreetMap extract is always the newest one, so a rebuilt landscape differs slightly from the shipped one. `.gitignore` leaves the tiles out because they are too large for plain Git.
+The OpenStreetMap extract is always the newest one, so a landscape built later differs slightly from the one described in the documents.
 
 ## Documents
 
