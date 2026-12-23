@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.venv/
+# downloads and intermediate rasters of the pipeline (about 17 GB, rebuilt by pipeline/fetch.py and pipeline/build.sh)
+data-cache/
+# the packed landscape (about 600 MB): too large for plain Git, rebuild it or keep it in LFS or a release
+public/data/t/
+public/data/b/
+__pycache__/
+.DS_Store
+*.log

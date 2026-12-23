@@ -1,0 +1,91 @@
+# Samsun Sky
+
+Fly a broom over the real province of Samsun, Türkiye, in the browser. The terrain, coastline, rivers, lakes, forests, roads and buildings come from open geodata. There is no fixed route: you can go anywhere in the province.
+
+[Demo video](artifacts/samsun-sky-demo.mp4) (27 s, 1080p, 60 fps), rendered with the app itself.
+
+## Run it
+
+You need Node 22.12 or newer and a browser with WebGL 2. The project was developed and tested with Google Chrome on an Apple M4 Pro, and checked there in the engine of Safari.
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+Then open http://localhost:5188. For a production build:
+
+```bash
+npm run build && npm run preview
+```
+
+The build ends up in `dist/` as plain files (about 620 MB), which any web server can host.
+
+The landscape (12,034 tiles, about 600 MB) is already in `public/data`. The app needs no API key and loads nothing from other servers.
+
+## Controls
+
+| Action | Keyboard and mouse | Gamepad |
+|---|---|---|
+| Faster, slower | `W`, `S` | right and left trigger |
+| Steer | mouse, or `A` `D` / `←` `→` | left stick |
+| Climb, dive | mouse, or `Space` `C` / `↑` `↓` | left stick |
+| Boost | hold `Shift` | button A |
+| Brake and hover | hold `X` | button B |
+| Look around | hold the right mouse button | right stick |
+| Speed 14, 42, 90, 170, 320 m/s | `1` to `5` | |
+| Time of day ± 30 min | `[` `]` | |
+| Tour of the province | `K` | |
+| Cinematic camera | `G` | |
+| Map | `M` | |
+| Labels, instruments, broom | `L`, `H`, `V` | |
+| Photo, fullscreen, sound | `P`, `F`, `N` | |
+| Menu, help | `Esc`, `F1` | Start |
+
+Click the view to steer with the mouse. Keys are read by position, so Turkish Q and F layouts work too. On touch screens, drag to steer and use the buttons on the screen. On a gamepad, button A also starts the flight. The menu holds take-off places, time, clouds, graphics quality and language (Turkish or English).
+
+## Tests
+
+```bash
+npm test
+```
+
+This runs the unit tests, the geography tests on the shipped tiles, and the browser tests. The browser tests need Google Chrome and start the app by themselves. `npm run test:unit`, `npm run test:geo` and `npm run test:e2e` run one group each.
+
+On a Mac with the Xcode command line tools, this tries the running app in Safari's engine, with real mouse and key events in an invisible window:
+
+```bash
+node tools/webkit.mjs
+```
+
+## Rebuild the landscape
+
+You only need this to change the data. `pipeline/` turns the downloads into tiles. It needs Python 3.9 or newer and about 17 GB of disk space for downloads and intermediate files.
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r pipeline/requirements.txt
+```
+
+```bash
+for s in osm dem chm s2 landcover heights buildings validation; do .venv/bin/python -I pipeline/fetch.py $s; done
+```
+
+```bash
+.venv/bin/python -I pipeline/textures.py && npm run data
+```
+
+The OpenStreetMap extract is always the newest one, so a rebuilt landscape differs slightly from the shipped one. `.gitignore` leaves the tiles out because they are too large for plain Git.
+
+## Documents
+
+- [Architecture](docs/ARCHITECTURE.md): how the pipeline, the renderer and the flight model work
+- [Geographic accuracy](docs/GEO_ACCURACY.md): what was checked, against what, and where it falls short
+- [Data sources and licences](docs/DATA_SOURCES.md)
+- [Performance](docs/PERFORMANCE.md)
+
+## Licences
+
+The map data has several licences that require attribution, and the parts derived from OpenStreetMap and Overture Maps are under the ODbL. The app lists all sources in its menu. Before you publish the app or the video, read [Data sources and licences](docs/DATA_SOURCES.md).

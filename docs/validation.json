@@ -1,0 +1,376 @@
+{
+ "peaks": {
+  "source": "OpenStreetMap natural=peak with ele, inside the province",
+  "at_position": {
+   "n": 469,
+   "mean": 0.05,
+   "median": 0.31,
+   "std": 6.23,
+   "mae": 4.74,
+   "p90_abs": 10.05
+  },
+  "highest_within_160m": {
+   "n": 469,
+   "mean": 2.89,
+   "median": 2.31,
+   "std": 8.12,
+   "mae": 5.73,
+   "p90_abs": 11.69
+  },
+  "named": [
+   {
+    "name": "Karaömer Dağı",
+    "mapped": 1927.0,
+    "world": 1925.7
+   },
+   {
+    "name": "Kunduz Dağı",
+    "mapped": 1791.0,
+    "world": 1778.4
+   },
+   {
+    "name": "Dütmen Dağı",
+    "mapped": 1667.0,
+    "world": 1669.0
+   },
+   {
+    "name": "Elmalı Tepe",
+    "mapped": 1648.0,
+    "world": 1649.4
+   },
+   {
+    "name": "Sivri Tepe",
+    "mapped": 1560.0,
+    "world": 1563.0
+   },
+   {
+    "name": "Dip Dağı",
+    "mapped": 1469.0,
+    "world": 1473.5
+   },
+   {
+    "name": "Sıralı Dağ",
+    "mapped": 1349.0,
+    "world": 1345.9
+   },
+   {
+    "name": "Küçüktutmen Tepesi",
+    "mapped": 1343.0,
+    "world": 1347.7
+   },
+   {
+    "name": "Balcı Sırtı",
+    "mapped": 1330.0,
+    "world": 1406.5
+   },
+   {
+    "name": "Soğanlık Tepesi",
+    "mapped": 1324.0,
+    "world": 1324.9
+   },
+   {
+    "name": "Şahin Tepesi",
+    "mapped": 1314.0,
+    "world": 1315.4
+   },
+   {
+    "name": "Kocadağ",
+    "mapped": 1270.0,
+    "world": 1272.0
+   },
+   {
+    "name": "Elik Tepesi",
+    "mapped": 1255.0,
+    "world": 1257.7
+   },
+   {
+    "name": "Nebiyan Dağı",
+    "mapped": 1245.0,
+    "world": 1265.8
+   }
+  ]
+ },
+ "srtm": {
+  "all": {
+   "n": 60000,
+   "mean": -1.85,
+   "median": -0.95,
+   "std": 8.36,
+   "mae": 5.93,
+   "p90_abs": 14.51
+  },
+  "open_flat": {
+   "n": 9851,
+   "mean": -0.52,
+   "median": -0.52,
+   "std": 2.68,
+   "mae": 1.77,
+   "p90_abs": 3.94
+  },
+  "open_slopes": {
+   "n": 16308,
+   "mean": -0.57,
+   "median": -0.43,
+   "std": 7.39,
+   "mae": 5.57,
+   "p90_abs": 12.1
+  },
+  "forest": {
+   "n": 31656,
+   "mean": -3.04,
+   "median": -1.96,
+   "std": 9.91,
+   "mae": 7.68,
+   "p90_abs": 17.43
+  }
+ },
+ "copernicus_glo30": {
+  "all": {
+   "n": 60000,
+   "mean": -1.82,
+   "median": -0.6,
+   "std": 3.87,
+   "mae": 2.79,
+   "p90_abs": 7.4
+  },
+  "open_flat": {
+   "n": 9851,
+   "mean": 0.23,
+   "median": 0.22,
+   "std": 1.0,
+   "mae": 0.74,
+   "p90_abs": 1.66
+  },
+  "open_slopes": {
+   "n": 16308,
+   "mean": 0.61,
+   "median": 0.71,
+   "std": 1.81,
+   "mae": 1.48,
+   "p90_abs": 3.02
+  },
+  "forest": {
+   "n": 31656,
+   "mean": -3.85,
+   "median": -2.9,
+   "std": 4.18,
+   "mae": 4.22,
+   "p90_abs": 9.82
+  }
+ },
+ "water": {
+  "source": "JRC Global Surface Water, occurrence 1984-2021",
+  "permanent_water_reproduced": 0.9919,
+  "never_water_kept_dry": 0.9995,
+  "inland_permanent_water_reproduced": 0.9904,
+  "our_inland_water_ever_seen_wet": 0.9712,
+  "inland_water_km2": 166.1,
+  "jrc_inland_permanent_km2": 116.4
+ },
+ "registration": {
+  "note": "shift of the satellite water mask that best matches the JRC record",
+  "east_m": -10.0,
+  "south_m": 5.0,
+  "step_m": 5
+ },
+ "coastline": {
+  "length_km": 265.8,
+  "to_openstreetmap": {
+   "n": 5316,
+   "median_m": 10.3,
+   "p75_m": 26.6,
+   "p90_m": 71.0
+  },
+  "to_jrc_1984_2021": {
+   "n": 12533,
+   "median_m": 21.2,
+   "p75_m": 54.6,
+   "p90_m": 127.6
+  }
+ },
+ "rivers": {
+  "Kızılırmak": {
+   "mapped_km_in_province": 118.8,
+   "longest_piece_km": 87.3,
+   "centreline_within_50m_of_satellite_water": 0.958,
+   "start_m": 178.5,
+   "end_m": 0.2,
+   "largest_rise_along_flow_m": 2.3,
+   "p95_rise_m": 0.35,
+   "points_on_water": 0.843
+  },
+  "Yeşilırmak": {
+   "mapped_km_in_province": 86.6,
+   "longest_piece_km": 62.3,
+   "centreline_within_50m_of_satellite_water": 0.989,
+   "start_m": 183.2,
+   "end_m": 1.6,
+   "largest_rise_along_flow_m": 1.3,
+   "p95_rise_m": 0.68,
+   "points_on_water": 0.944
+  }
+ },
+ "reservoirs": [
+  {
+   "name": "Hasan Uğurlu",
+   "osm_name": "Hasan Uğurlu Baraj Gölü",
+   "posts": 31914,
+   "world": 183.2,
+   "spread_p5_p95": 0.0,
+   "water_km2_2026": 19.0,
+   "reported_2018_02_24": {
+    "level": 166.37,
+    "fill_percent": 57.4
+   }
+  },
+  {
+   "name": "Suat Uğurlu",
+   "osm_name": "Suat Uğurlu Baraj Gölü",
+   "posts": 16742,
+   "world": 59.5,
+   "spread_p5_p95": 0.0,
+   "water_km2_2026": 8.5,
+   "reported_2018_02_24": {
+    "level": 59.55,
+    "fill_percent": 89.9
+   }
+  },
+  {
+   "name": "Derbent",
+   "osm_name": "Derbent Baraj Gölü",
+   "posts": 31352,
+   "world": 55.5,
+   "spread_p5_p95": 0.0,
+   "water_km2_2026": 14.7,
+   "reported_2018_02_24": {
+    "level": 56.49,
+    "fill_percent": 92.2
+   }
+  },
+  {
+   "name": "Altınkaya",
+   "osm_name": "Altınkaya Baraj Gölü",
+   "posts": 188412,
+   "world": 178.5,
+   "spread_p5_p95": 0.0,
+   "water_km2_2026": 84.8,
+   "reported_2018_02_24": {
+    "level": 176.55,
+    "fill_percent": 74.6
+   }
+  },
+  {
+   "name": "Çakmak",
+   "osm_name": "Çakmak Baraj Gölü",
+   "posts": 11656,
+   "world": 118.0,
+   "spread_p5_p95": 0.0,
+   "water_km2_2026": 5.6,
+   "reported_2018_02_24": {
+    "level": 118.0,
+    "fill_percent": 87.2
+   }
+  },
+  {
+   "name": "Vezirköprü",
+   "osm_name": "Vezirköprü Baraj Gölü",
+   "posts": 4124,
+   "world": 574.0,
+   "spread_p5_p95": 0.0,
+   "water_km2_2026": 2.1,
+   "reported_2018_02_24": {
+    "level": 569.5,
+    "fill_percent": 70.4
+   }
+  }
+ ],
+ "lake_banks": {
+  "note": "height of the source terrain 20-40 m outside every lake above 1 ha, relative to the lake",
+  "lakes": 121,
+  "median_m": 1.3,
+  "p90_m": 10.2,
+  "by_area_median_m": 7.3,
+  "water_above_banks_by_more_than_2m": 0,
+  "largest": [
+   {
+    "gap_m": 21.1,
+    "ha": 1610,
+    "lat": 41.2964,
+    "lon": 34.9387
+   },
+   {
+    "gap_m": 19.1,
+    "ha": 970,
+    "lat": 40.9,
+    "lon": 36.5932
+   },
+   {
+    "gap_m": 16.5,
+    "ha": 200,
+    "lat": 41.4461,
+    "lon": 36.0206
+   },
+   {
+    "gap_m": 15.5,
+    "ha": 4,
+    "lat": 40.9962,
+    "lon": 36.0014
+   },
+   {
+    "gap_m": 14.9,
+    "ha": 6,
+    "lat": 40.8683,
+    "lon": 36.0915
+   }
+  ]
+ },
+ "delta_lakes": [
+  {
+   "name": "Balık Gölü",
+   "osm_name": "Balıklı Göl",
+   "mapped_ha": 826,
+   "water_ha": 817,
+   "surface_m": 0.15
+  },
+  {
+   "name": "Cernek Gölü",
+   "osm_name": "Gernek Gölü",
+   "mapped_ha": 412,
+   "water_ha": 409,
+   "surface_m": 0.15
+  },
+  {
+   "name": "Karaboğaz Gölü",
+   "osm_name": null,
+   "mapped_ha": 302,
+   "water_ha": 142,
+   "surface_m": -0.0
+  },
+  {
+   "name": "Uzungöl",
+   "osm_name": "Uzungöl",
+   "mapped_ha": 110,
+   "water_ha": 106,
+   "surface_m": 0.15
+  },
+  {
+   "name": "unnamed north-eastern lagoon",
+   "osm_name": null,
+   "mapped_ha": 208,
+   "water_ha": 199,
+   "surface_m": -0.0
+  },
+  {
+   "name": "Simenit Gölü",
+   "osm_name": "Simenit Gölü",
+   "mapped_ha": 91,
+   "water_ha": 66,
+   "surface_m": 0.15
+  }
+ ],
+ "province": {
+  "area_km2": 9631.6,
+  "detailed_terrain_coverage": 1.0,
+  "satellite_colour_coverage": 1.0
+ }
+}

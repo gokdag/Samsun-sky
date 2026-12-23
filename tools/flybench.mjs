@@ -1,0 +1,49 @@
+// Frame rate of the real app while the tour flies over six different landscapes.
+//   node tools/flybench.mjs [WxH] [quality] [seconds per leg] [device pixel ratio]
+// Measured against a 60 Hz display, as a rider sees it. gpu_ms shows how much of the 16.7 ms is really needed.
+import { launch, URL_BASE } from './browser.mjs';
+const [size = '1600x900', quality = 'high', seconds = '6', dpr = '1'] = process.argv.slice(2);
+const [w, h] = size.split('x').map(Number);
+const { browser, page, errors } = await launch({ width: w, height: h, scale: Number(dpr), uncapped: false });
+await page.goto(`${URL_BASE}?quality=${quality}`);
+await page.waitForFunction(() => document.body.dataset.ready === '1' || globalThis.__skyError, null, { timeout: 60000 });
+const rows = await page.evaluate(async (sec) => {
+  const { app } = globalThis.__sky;
+  const { engine } = app;
+  const out = [];
+  app.fly();
+  for (let leg = 0; leg < 6; leg++) {
+    app.mode = 'tour';
+    const t0 = performance.now();
+    await app.nextLeg(leg);
+    const load = performance.now() - t0;
+    await new Promise((r) => setTimeout(r, 800));
+    const gaps = [];
+    const gpu = [];
+    const js = [];
+    const tiles = engine.store.stats.loaded;
+    const step = app.step;
+    app.step = function (dt) {
+      const a = performance.now();
+      step.call(this, dt);
+      js.push(performance.now() - a);
+    };
+    let last = performance.now();
+    const end = last + sec * 1000;
+    while (last < end) {
+      const now = await new Promise(requestAnimationFrame);
+      const t = performance.now();
+      gaps.push(t - last);
+      last = t;
+      void now;
+      if (app.timer.ms) gpu.push(app.timer.ms);
+    }
+    delete app.step;
+    const q = (a, f) => +([...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * f))] ?? 0).toFixed(1);
+    out.push({ leg, load_s: +(load / 1000).toFixed(1), fps: +((gaps.length / gaps.reduce((s, g) => s + g, 0)) * 1000).toFixed(1), p50: q(gaps, 0.5), p95: q(gaps, 0.95), p99: q(gaps, 0.99), worst: q(gaps, 1), gpu_ms: q(gpu, 0.5), js_ms: q(js, 0.5), js_p99: q(js, 0.99), scale: +engine.scale.toFixed(2), drawn: `${engine.width}x${engine.height}`, tiles: engine.store.stats.loaded - tiles, trees: engine.forest.drawn });
+  }
+  return out;
+}, Number(seconds));
+for (const r of rows) console.log(JSON.stringify(r));
+if (errors.length) console.log(errors.slice(0, 3));
+await browser.close();

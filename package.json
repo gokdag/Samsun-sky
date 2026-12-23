@@ -1,0 +1,31 @@
+{
+  "name": "samsun-sky",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "First-person broom flight over the real geography of Samsun, Türkiye",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run && playwright test",
+    "test:unit": "vitest run tests/unit",
+    "test:geo": "vitest run tests/geo",
+    "test:e2e": "playwright test",
+    "data": "zsh pipeline/build.sh"
+  },
+  "dependencies": {
+    "@fontsource-variable/sofia-sans-semi-condensed": "^5.3.1",
+    "@fontsource-variable/source-serif-4": "^5.3.2",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

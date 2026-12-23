@@ -1,0 +1,20 @@
+/** Data attributions shown in the app; docs/DATA_SOURCES.md has the full versions and licence texts. */
+export const CREDITS: { what: { tr: string; en: string }; name: string; by: string; licence: string; url: string }[] = [
+  { what: { tr: 'Yeryüzü şekli', en: 'Terrain' }, name: 'GEDTM30 v1.2', by: 'OpenGeoHub', licence: 'CC BY 4.0', url: 'https://doi.org/10.7717/peerj.19673' },
+  { what: { tr: 'Su seviyeleri', en: 'Water levels' }, name: 'Copernicus DEM GLO-30', by: 'Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved', licence: 'Copernicus DEM licence', url: 'https://doi.org/10.5270/ESA-c5d3d65' },
+  { what: { tr: 'Renkler ve kıyı çizgisi', en: 'Colour and shorelines' }, name: 'Sentinel-2 L2A, 28.07.2026', by: 'Contains modified Copernicus Sentinel data 2026', licence: 'Copernicus open access', url: 'https://sentinels.copernicus.eu' },
+  { what: { tr: 'Arazi örtüsü', en: 'Land cover' }, name: 'ESA WorldCover 2021 v200', by: '© ESA WorldCover project / contains modified Copernicus Sentinel data (2021)', licence: 'CC BY 4.0', url: 'https://doi.org/10.5281/zenodo.7254221' },
+  { what: { tr: 'Ağaçlar', en: 'Trees' }, name: 'Canopy Height Maps v2', by: 'Meta, World Resources Institute. Source imagery for CHM © 2016 Vantor', licence: 'CC BY 4.0', url: 'https://registry.opendata.aws/dataforgood-fb-forests/' },
+  { what: { tr: 'Orman türü', en: 'Forest type' }, name: 'Dominant Leaf Type 2018', by: '© European Union, Copernicus Land Monitoring Service 2018, European Environment Agency (EEA)', licence: 'Copernicus open access', url: 'https://land.copernicus.eu' },
+  { what: { tr: 'Akarsular, yollar, yer adları', en: 'Rivers, roads, place names' }, name: 'OpenStreetMap', by: '© OpenStreetMap contributors', licence: 'ODbL 1.0', url: 'https://www.openstreetmap.org/copyright' },
+  { what: { tr: 'Bina tabanları', en: 'Building footprints' }, name: 'Overture Maps 2026-12-16', by: 'Overture Maps Foundation, OpenStreetMap contributors, Microsoft', licence: 'ODbL 1.0', url: 'https://docs.overturemaps.org/attribution/' },
+  { what: { tr: 'Bina yükseklikleri (tahmini)', en: 'Building heights (estimated)' }, name: 'World Settlement Footprint 3D', by: 'DLR, Esch et al. 2022', licence: 'CC BY 4.0', url: 'https://doi.org/10.1016/j.rse.2021.112877' },
+  { what: { tr: 'Zemin dokuları', en: 'Ground textures' }, name: 'Poly Haven', by: 'Poly Haven contributors', licence: 'CC0', url: 'https://polyhaven.com' },
+  { what: { tr: 'Yazı tipleri', en: 'Typefaces' }, name: 'Sofia Sans, Source Serif 4', by: 'The Sofia Sans Project Authors, Adobe', licence: 'OFL 1.1', url: 'https://openfontlicense.org' },
+];
+/** Required by the licences: the data were changed, and the Copernicus programme is not liable. */
+export const LEGAL: { tr: string; en: string } = {
+  tr: 'Bütün veriler bu proje için yeniden izdüşürüldü, örneklendi ve birleştirildi. Copernicus programından kanunen veya yetki devriyle sorumlu kuruluşlar, Copernicus WorldDEM-30 verisinin kullanımından doğan hiçbir sorumluluğu üstlenmez.',
+  en: 'All data were reprojected, resampled and combined for this project. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.',
+};
+export const SHORT_CREDIT = '© OpenStreetMap contributors · Copernicus Sentinel data 2026 · OpenGeoHub · Meta/WRI · DLR · Overture';

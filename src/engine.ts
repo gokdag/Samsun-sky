@@ -1,0 +1,251 @@
+import { DataTexture, DepthTexture, FloatType, Frustum, HalfFloatType, LinearFilter, Matrix4, NoToneMapping, PerspectiveCamera, RedFormat, RGBAFormat, Scene, SRGBColorSpace, UnsignedByteType, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget, type IUniform, type Texture } from 'three';
+import { QUALITY, type Quality, type QualityName } from './core/quality.ts';
+import { gridConvergence, worldToLonLat } from './core/geo.ts';
+import { TileStore, type Manifest } from './data/TileStore.ts';
+import { makeNoiseTexture } from './gfx/noise.ts';
+import { makeWaveTexture } from './gfx/waves.ts';
+import { Post } from './gfx/Post.ts';
+import { Atmosphere } from './sky/Atmosphere.ts';
+import { Clouds } from './sky/Clouds.ts';
+import { createSky } from './sky/Sky.ts';
+import { sunPosition } from './sky/sun.ts';
+import { ObjectShadow } from './sky/ObjectShadow.ts';
+import { TerrainShadow } from './sky/TerrainShadow.ts';
+import { Buildings } from './world/Buildings.ts';
+import { HeightField } from './world/HeightField.ts';
+import { loadGround } from './world/ground.ts';
+import { Broom } from './flight/Broom.ts';
+import { Forest } from './world/Forest.ts';
+import { Terrain } from './world/Terrain.ts';
+import { Undergrowth } from './world/Undergrowth.ts';
+
+export interface EngineOptions {
+  canvas: HTMLCanvasElement;
+  base: string;
+  quality: QualityName;
+  /** Fixed output size; otherwise the canvas follows its CSS size. */
+  size?: [number, number];
+  pixelRatio?: number;
+}
+
+/** Renderer, streamed world and light. The camera always sits at the render-space origin. */
+export class Engine {
+  readonly renderer: WebGLRenderer;
+  readonly camera = new PerspectiveCamera(64, 16 / 9, 0.08, 600000);
+  readonly position = new Vector3(28000, 900, -2000); // world metres (doubles on the CPU)
+  readonly scene = new Scene();
+  readonly quality: Quality;
+  readonly store: TileStore;
+  readonly terrain: Terrain;
+  readonly heights: HeightField;
+  readonly atmosphere: Atmosphere;
+  readonly shadow: TerrainShadow;
+  readonly post: Post;
+  readonly forest: Forest;
+  readonly buildings: Buildings;
+  readonly undergrowth: Undergrowth;
+  readonly objects: ObjectShadow;
+  readonly clouds: Clouds;
+  readonly broom: Broom;
+  private readonly forward = new Vector3();
+  readonly shared: Record<string, IUniform>;
+  readonly reversed: boolean;
+  time = 0;
+  date = new Date(Date.UTC(2026, 6, 28, 5, 10));
+  sunElevation = 0;
+  sunAzimuth = 0;
+  autoExposure = 1;
+  /** Slow correction from what the rider actually sees, e.g. in the shade of a cloud. */
+  adaptation = 1;
+  /** Read the image brightness back immediately; needed for frame-exact offline rendering. */
+  syncAdaptation = false;
+  exposureBias = 1;
+  /** Resolution factor on top of the pixel ratio, lowered by the app when the GPU falls behind. */
+  scale = 1;
+  width = 0;
+  height = 0;
+  frameId = 0;
+  readonly onRender: ((dt: number) => void)[] = [];
+  private target!: WebGLRenderTarget;
+  private readonly frustum = new Frustum();
+  private readonly m = new Matrix4();
+  private sunKey = '';
+
+  static async create(o: EngineOptions): Promise<Engine> {
+    const res = await fetch(`${o.base}manifest.json`);
+    if (!res.ok) throw new Error(`World data is missing (${res.status}). Run: npm run data`);
+    const manifest = (await res.json()) as Manifest;
+    const e = new Engine(o, manifest);
+    const g = await loadGround(o.base, e.quality.anisotropy);
+    e.terrain.uniforms.uGroundC.value = g.color;
+    e.terrain.uniforms.uGroundN.value = g.normal;
+    await e.buildings.init();
+    return e;
+  }
+
+  private constructor(private readonly options: EngineOptions, readonly manifest: Manifest) {
+    this.quality = { ...QUALITY[options.quality] };
+    const r = new WebGLRenderer({ canvas: options.canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance', reversedDepthBuffer: true });
+    this.renderer = r;
+    r.toneMapping = NoToneMapping;
+    r.outputColorSpace = SRGBColorSpace;
+    r.autoClear = false;
+    r.info.autoReset = false;
+    r.setPixelRatio(1);
+    this.reversed = (r.capabilities as unknown as { reversedDepthBuffer: boolean }).reversedDepthBuffer;
+    this.atmosphere = new Atmosphere(r);
+    this.store = new TileStore(r, options.base, manifest, this.quality);
+    this.shadow = new TerrainShadow(r, this.store, this.quality.shadowSize);
+    this.store.onHeight = () => this.shadow.invalidate();
+    const white = new DataTexture(new Uint8Array([255]), 1, 1, RedFormat, UnsignedByteType);
+    white.needsUpdate = true;
+    this.objects = new ObjectShadow(r, this.quality.objectShadow, this.reversed);
+    this.shared = {
+      ...this.atmosphere.uniforms,
+      ...this.shadow.uniforms,
+      ...this.objects.uniforms,
+      uNight: { value: 0 },
+      uNoise: { value: makeNoiseTexture(512) },
+      uWaves: { value: makeWaveTexture() },
+      uTime: { value: 0 },
+      uWind: { value: new Vector2(0.55, 0.35) },
+      uCloudShadow: { value: white },
+      uCloudWin: { value: new Vector4(0, 0, 1e-5, 0) },
+      uCirrus: { value: 0.8 },
+      uCirrusTex: { value: null },
+      uGroundC: { value: null },
+      uGroundN: { value: null },
+    };
+    this.terrain = new Terrain(this.store, this.shared);
+    this.shared.uCam = this.terrain.uniforms.uCam;
+    this.shared.uCurv = this.terrain.uniforms.uCurv;
+    this.scene.add(this.terrain.mesh);
+    this.clouds = new Clouds(r, this.shared, { steps: this.quality.cloudSteps, scale: this.quality.cloudScale }, this.shadow.far.height.texture, this.shadow.uniforms.uShadowWinF as IUniform<Vector4>);
+    this.shared.uCloudShadow.value = this.clouds.shadowTexture;
+    this.shared.uCirrusTex.value = this.clouds.cirrusTexture;
+    const sky = createSky(this.shared, this.reversed);
+    sky.renderOrder = 1000;
+    this.scene.add(sky);
+    this.heights = new HeightField(this.store);
+    this.forest = new Forest(r, this.store, this.shared, this.heights, this.quality, this.reversed, this.objects);
+    this.buildings = new Buildings(options.base, this.shared, this.quality.buildings, this.objects.vp);
+    this.scene.add(this.buildings.group);
+    this.objects.add(this.forest.shadowGroup);
+    this.objects.add(this.buildings.shadowGroup);
+    this.store.onEvict = (t) => this.forest.evict(t);
+    this.scene.add(this.forest.group);
+    this.undergrowth = new Undergrowth(this.store, this.shared, this.quality.undergrowth, this.quality.samples > 0);
+    this.scene.add(this.undergrowth.group);
+    this.broom = new Broom(this.shared);
+    this.broom.group.visible = false;
+    this.scene.add(this.broom.group);
+    this.post = new Post(r);
+    this.camera.rotation.order = 'YXZ';
+    this.resize();
+  }
+
+  resize(): void {
+    const c = this.options.canvas;
+    const pr = this.options.pixelRatio ?? Math.min(window.devicePixelRatio || 1, this.quality.pixelRatio) * this.scale;
+    const w = this.options.size?.[0] ?? Math.max(2, Math.round(c.clientWidth * pr));
+    const h = this.options.size?.[1] ?? Math.max(2, Math.round(c.clientHeight * pr));
+    if (w === this.width && h === this.height) return;
+    this.width = w;
+    this.height = h;
+    this.renderer.setSize(w, h, false);
+    this.target?.depthTexture?.dispose();
+    this.target?.dispose();
+    const depth = new DepthTexture(w, h, FloatType);
+    this.target = new WebGLRenderTarget(w, h, { type: HalfFloatType, format: RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, samples: this.quality.samples, depthTexture: depth, generateMipmaps: false });
+    this.post.resize(w, h);
+    this.clouds.resize(w, h);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** heading: degrees clockwise from north, pitch: degrees above the horizon, roll: degrees. */
+  look(heading: number, pitch: number, roll = 0): void {
+    this.camera.rotation.set((pitch * Math.PI) / 180, (-heading * Math.PI) / 180, (-roll * Math.PI) / 180, 'YXZ');
+  }
+
+  private updateSun(): void {
+    const p = worldToLonLat(this.position.x, this.position.z);
+    const k = `${this.date.getTime()}|${p.lon.toFixed(2)}|${p.lat.toFixed(2)}`;
+    if (k === this.sunKey) return;
+    this.sunKey = k;
+    const s = sunPosition(this.date, p.lat, p.lon);
+    const az = s.azimuth - gridConvergence(p.lon, p.lat);
+    this.sunElevation = s.elevation;
+    this.sunAzimuth = s.azimuth;
+    const el = Math.max(s.elevation, -0.12);
+    this.atmosphere.sunDir.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
+    // Exposure follows the light a horizontal surface receives, with incomplete adaptation at dusk.
+    const airmass = 1 / Math.max(0.03, Math.sin(Math.max(el, 0.001)) + 0.15 * (((Math.max(el, 0) * 180) / Math.PI + 3.885) ** -1.253));
+    const direct = 12 * Math.exp(-0.2 * Math.min(airmass, 30)) * Math.max(0, Math.sin(el));
+    const diffuse = 1.9 * Math.max(0.02, Math.min(1, (el + 0.09) / 0.5));
+    this.autoExposure = 4.3 / (direct + diffuse) ** 0.82;
+  }
+
+  private adapt(dt: number): void {
+    const l = this.post.luminance;
+    if (this.frameId % (this.syncAdaptation ? 4 : 10) === 0) this.post.measure(this.syncAdaptation);
+    if (l <= 0) return;
+    const goal = Math.min(1.75, Math.max(0.78, (0.135 / (l * this.autoExposure)) ** 0.55));
+    this.adaptation += (goal - this.adaptation) * (1 - Math.exp(-dt / (goal > this.adaptation ? 1.1 : 0.7)));
+  }
+
+  render(dt: number, output: WebGLRenderTarget | null = null): void {
+    this.develop(this.expose(dt), output);
+  }
+
+  /** Tone curve, bloom and grading; to the canvas by default. */
+  develop(image: Texture, output: WebGLRenderTarget | null = null): void {
+    this.post.render(image, output, this.frameId);
+    this.renderer.setRenderTarget(null);
+  }
+
+  /** Advance the world by dt and return the picture in linear light. */
+  expose(dt: number): Texture {
+    const r = this.renderer;
+    const cam = this.camera;
+    r.info.reset();
+    this.time += dt;
+    this.frameId++;
+    this.updateSun();
+    cam.position.set(0, 0, 0);
+    cam.updateMatrixWorld(true);
+    this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    this.frustum.setFromProjectionMatrix(this.m, cam.coordinateSystem, (cam as unknown as { reversedDepth: boolean }).reversedDepth);
+    const p = this.position;
+    this.store.beginFrame();
+    this.terrain.quadtree.update(p, this.frustum);
+    this.store.endFrame();
+    this.terrain.sync();
+    this.forest.update(p, cam.getWorldDirection(this.forward), this.frustum);
+    this.buildings.update(p, this.frustum);
+    const ground = Math.max(0, this.heights.height(p.x, p.z));
+    this.undergrowth.update(p, Math.max(0, p.y - ground), this.frustum);
+    const u = this.terrain.uniforms;
+    (u.uCam.value as Vector3).copy(p);
+    const mod = (v: number) => ((v % 8192) + 8192) % 8192;
+    (u.uCamMod.value as Vector2).set(mod(p.x), mod(p.z));
+    this.shared.uTime.value = this.time % 3600;
+    this.atmosphere.update(cam, p.y, this.width, this.height);
+    this.shadow.update(p, this.atmosphere.sunDir);
+    this.shared.uNight.value = Math.min(1, Math.max(0, (0.03 - this.sunElevation) / 0.12));
+    this.objects.update(p, this.forward, ground, this.atmosphere.sunDir, (x, z, rad) => {
+      this.forest.prepareShadow(x, z, rad);
+      this.buildings.prepareShadow(x, z, rad);
+    });
+    this.clouds.prepare(p, this.time, this.atmosphere.sunDir.y);
+    for (const f of this.onRender) f(dt);
+    r.setRenderTarget(this.target);
+    r.clear(true, true, false);
+    r.render(this.scene, cam);
+    this.adapt(dt);
+    this.post.exposure = this.autoExposure * this.adaptation * this.exposureBias;
+    const image = this.clouds.render(cam, p, this.target.texture, this.target.depthTexture!);
+    r.setRenderTarget(null);
+    return image;
+  }
+}

@@ -1,0 +1,38 @@
+[
+ {
+  "name": "samsun_bay",
+  "relief_deg": 1.04,
+  "mean_error_deg": -0.035,
+  "rms_error_deg": 0.05,
+  "worst_error_deg": 0.176,
+  "best_azimuth_shift_deg": 0.02,
+  "pixel_deg": 0.036
+ },
+ {
+  "name": "delta_to_nebiyan",
+  "relief_deg": 1.43,
+  "mean_error_deg": -0.054,
+  "rms_error_deg": 0.071,
+  "worst_error_deg": 0.242,
+  "best_azimuth_shift_deg": 0,
+  "pixel_deg": 0.036
+ },
+ {
+  "name": "ladik_to_akdag",
+  "relief_deg": 2.81,
+  "mean_error_deg": -0.003,
+  "rms_error_deg": 0.026,
+  "worst_error_deg": 0.09,
+  "best_azimuth_shift_deg": -0.05,
+  "pixel_deg": 0.044
+ },
+ {
+  "name": "vezirkopru_to_kunduz",
+  "relief_deg": 1.97,
+  "mean_error_deg": -0.046,
+  "rms_error_deg": 0.053,
+  "worst_error_deg": 0.154,
+  "best_azimuth_shift_deg": 0.01,
+  "pixel_deg": 0.033
+ }
+]
