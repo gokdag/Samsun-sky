@@ -75,10 +75,14 @@ test('full screen does not pause the flight, even where the browser lets go of t
     document.addEventListener('fullscreenchange', () => document.exitPointerLock(), { once: true });
   });
   await sky.page.keyboard.press('KeyF');
-  await expect.poll(() => sky.page.evaluate(() => (globalThis as unknown as { __locks: boolean[] }).__locks), 'lets go and takes the mouse again').toEqual([false, true]);
+  // now and then Chrome lets go a second time by itself
+  const locks = () => sky.page.evaluate(() => (globalThis as unknown as { __locks: boolean[] }).__locks);
+  await expect.poll(async () => (await locks()).at(-1), 'takes the mouse again').toBe(true);
+  expect((await locks())[0], 'after letting go').toBe(false);
+  await sky.page.waitForTimeout(500);
+  expect((await locks()).at(-1), 'and keeps it').toBe(true);
   expect(await sky.page.evaluate(() => !!document.fullscreenElement)).toBe(true);
   expect(await mode()).toBe('fly');
-  await sky.page.waitForTimeout(500);
   await sky.page.evaluate(() => document.exitPointerLock());
   await expect.poll(mode, 'later, letting go means pause again').toBe('menu');
 });

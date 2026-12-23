@@ -85,14 +85,28 @@ float cloudDensity(vec3 rel, float y, float cov, bool fine, float lod) {
 `;
 
 const MARCH = /* glsl */ `
-uniform sampler2D uDepth; uniform mat4 uInvViewProj; uniform float uCurv, uFrame, uMaxSteps, uStep; uniform vec2 uFullRes;
+uniform sampler2D uDepth, uScene; uniform mat4 uInvViewProj; uniform float uCurv, uFrame, uMaxSteps, uStep; uniform vec2 uFullRes;
 float hg(float c, float g) { return (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * c, 1.5)); }
+// Something flies past close by. The clouds are carried on behind its edges, or it would leave a hole when it moves on:
+// they end where the picture right beside it ends. Further inside nobody gets to see them, and its own depth stands.
+float behind(ivec2 p, float own) {
+  for (float k = 3.0; k < 20.0; k *= 2.4) {
+    float z = -1.0, r = k * max(1.0, uFullRes.y / 1080.0);
+    for (int i = 0; i < 8; i++) {
+      ivec2 q = clamp(p + ivec2(vec2(cos(float(i) * 0.7854 + k), sin(float(i) * 0.7854 + k)) * r), ivec2(0), ivec2(uFullRes) - 1);
+      if (texelFetch(uScene, q, 0).a < 1.02) z = max(z, texelFetch(uDepth, q, 0).r);
+    }
+    if (z >= 0.0) return z;
+  }
+  return own;
+}
 float crossUp(float y, float dy, float a, float h) {       // first t > 0 with altitude h, or -1
   float q = dy * dy - 4.0 * a * (y - h); if (q < 0.0) return -1.0; q = sqrt(q);
   float t0 = (-dy - q) / (2.0 * a), t1 = (-dy + q) / (2.0 * a); return t0 > 0.0 ? t0 : t1 > 0.0 ? t1 : -1.0;
 }
 void main() {
-  ivec2 fp = ivec2(vUv * uFullRes); float z = texelFetch(uDepth, clamp(fp, ivec2(0), ivec2(uFullRes) - 1), 0).r;
+  ivec2 fp = clamp(ivec2(vUv * uFullRes), ivec2(0), ivec2(uFullRes) - 1); float z = texelFetch(uDepth, fp, 0).r;
+  if (texelFetch(uScene, fp, 0).a > 1.02) z = behind(fp, z);
   vec4 q = uInvViewProj * vec4(vUv * 2.0 - 1.0, 0.5, 1.0); vec3 dir = normalize(q.xyz / q.w);
   vec4 s4 = uInvViewProj * vec4(vUv * 2.0 - 1.0, z, 1.0); float scene = z <= 0.0 ? 1e6 : length(s4.xyz / s4.w);
   fragColor = vec4(0.0, 0.0, 0.0, 1.0); oAux = vec4(min(scene, 60000.0), 60000.0, 0.0, 1.0);
@@ -154,15 +168,22 @@ void main() {
 
 const JOIN = /* glsl */ `
 uniform sampler2D uScene, uCloudTex, uAux, uDepth; uniform mat4 uInvViewProj; uniform vec2 uLow;
+float away(float z) { vec4 s = uInvViewProj * vec4(vUv * 2.0 - 1.0, z, 1.0); return z <= 0.0 ? 60000.0 : min(length(s.xyz / s.w), 60000.0); }
 void main() {
-  float z = texture(uDepth, vUv).r; vec4 s = uInvViewProj * vec4(vUv * 2.0 - 1.0, z, 1.0); float d = z <= 0.0 ? 60000.0 : min(length(s.xyz / s.w), 60000.0);
-  vec2 p = vUv * uLow - 0.5, f = fract(p); ivec2 b = ivec2(floor(p)); vec4 c = vec4(0.0); float W = 0.0;
+  float z = texture(uDepth, vUv).r, d = away(z);
+  vec2 p = vUv * uLow - 0.5, f = fract(p); ivec2 b = ivec2(floor(p)); vec4 c = vec4(0.0); float W = 0.0, D = 0.0;
   for (int k = 0; k < 4; k++) {
-    ivec2 o = ivec2(k & 1, k >> 1), q = clamp(b + o, ivec2(0), ivec2(uLow) - 1); float e = texelFetch(uAux, q, 0).x;
+    ivec2 o = ivec2(k & 1, k >> 1), q = clamp(b + o, ivec2(0), ivec2(uLow) - 1); vec2 a = texelFetch(uAux, q, 0).xy; float e = a.x;
     float w = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y); w = (w + 0.001) / (0.02 + abs(log2(e / d)));
-    c += texelFetch(uCloudTex, q, 0) * w; W += w;
+    c += texelFetch(uCloudTex, q, 0) * w; D += a.y * w; W += w;
   }
-  c /= W; fragColor = vec4(texture(uScene, vUv).rgb * c.a + c.rgb, 1.0);
+  c /= W; vec4 S = texture(uScene, vUv); float near = clamp(S.a - 1.0, 0.0, 1.0);
+  if (near > 0.0) {
+    // hides the clouds with the smooth edge of its coverage, unless it flies inside one itself
+    vec2 t = 1.0 / vec2(textureSize(uDepth, 0)); float n = max(z, max(max(texture(uDepth, vUv + vec2(t.x, 0.0)).r, texture(uDepth, vUv - vec2(t.x, 0.0)).r), max(texture(uDepth, vUv + vec2(0.0, t.y)).r, texture(uDepth, vUv - vec2(0.0, t.y)).r)));
+    near *= 1.0 - smoothstep(0.4, 2.0, away(n) * W / D);
+  }
+  fragColor = vec4(S.rgb * mix(c.a, 1.0, near) + c.rgb * (1.0 - near), 1.0);
 }`;
 
 const SHADOW = /* glsl */ `
@@ -190,6 +211,8 @@ export interface CloudSettings {
 export class Clouds {
   settings: CloudSettings;
   enabled = true;
+  /** Where the last picture with clouds was drawn; null without clouds. */
+  drawn: WebGLRenderTarget | null = null;
   /** Offline rendering: no history, more samples instead. */
   temporal = true;
   readonly shadowTexture: Texture;
@@ -250,6 +273,7 @@ export class Clouds {
       uCloudCam: { value: new Vector3() },
       uCloudWinIn: { value: new Vector4(0, 0, 1 / 36000, 1) },
       uDepth: { value: null },
+      uScene: { value: null },
       uFrame: { value: 0 },
       uMaxSteps: { value: this.settings.steps },
       uStep: { value: this.settings.step },
@@ -297,16 +321,18 @@ export class Clouds {
     this.shadowPass.render(this.renderer, this.shadowRt);
   }
 
-  /** Returns the scene with clouds in front of it. */
+  /** Returns the scene with clouds in front of it. Things that fly close by mark their pixels with an alpha of 2. */
   render(cam: PerspectiveCamera, position: Vector3, scene: Texture, depth: Texture): Texture {
     if (!this.enabled || this.settings.coverage <= 0.01) {
       this.fresh = true;
+      this.drawn = null;
       return scene;
     }
     const r = this.renderer;
     this.frame++;
     this.vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     this.u.uDepth.value = depth;
+    this.u.uScene.value = scene;
     this.u.uFrame.value = this.temporal ? this.frame % 64 : 0;
     this.u.uMaxSteps.value = this.settings.steps;
     this.u.uStep.value = this.settings.step;
@@ -328,6 +354,7 @@ export class Clouds {
     j.uAux.value = this.cur.textures[1];
     j.uDepth.value = depth;
     this.join.render(r, this.out);
+    this.drawn = this.out;
     return this.out.texture;
   }
 

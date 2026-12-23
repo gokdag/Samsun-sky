@@ -36,6 +36,7 @@ The landscape (12,034 tiles, about 600 MB) is already in `public/data`. The app 
 | Boost | hold `Shift` | button A |
 | Brake and hover | hold `X` | button B |
 | Look around | hold the right mouse button | right stick |
+| Wave | `E` | button Y |
 | Speed 14, 42, 90, 170, 320 m/s | `1` to `5` | |
 | Time of day ± 30 min | `[` `]` | |
 | Tour of the province | `K` | |
@@ -46,6 +47,16 @@ The landscape (12,034 tiles, about 600 MB) is already in `public/data`. The app 
 | Menu, help | `Esc`, `F1` | Start |
 
 Click the view to steer with the mouse. Keys are read by position, so Turkish Q and F layouts work too. On touch screens, drag to steer and use the buttons on the screen. On a gamepad, button A also starts the flight. The menu holds take-off places, time, clouds, graphics quality and language (Turkish or English).
+
+## Yelkovan
+
+On rare occasions somebody else is in the air. Yelkovan wears a cape cut like the wings of the yelkouan shearwater (*yelkovan* in Turkish) and rides a broom of delta reed. The character was made for this app.
+
+- The first visit comes after 20 to 40 minutes of flight, and after a visit it takes another one to two hours. The time runs on from one session to the next.
+- Yelkovan dodges as soon as you come near, and flying faster alone hardly ever helps. Slow down for the turns, cut inside, and speed up on the straights. Two white threads in the air and a marker below the compass show the way.
+- Yelkovan tires while you keep up. Stay close for a while and Yelkovan slows down to wait for you. Within 45 m, wave with `E`. On a touch screen a button appears.
+
+To meet Yelkovan right away, open http://localhost:5188/?yelkovan. That brings one visit, not more. The settings have a switch that keeps Yelkovan away.
 
 ## Tests
 

@@ -1,9 +1,10 @@
-import { BufferAttribute, BufferGeometry, CatmullRomCurve3, DoubleSide, GLSL3, Group, Mesh, RawShaderMaterial, Vector3, type IUniform } from 'three';
+import { BufferAttribute, BufferGeometry, CatmullRomCurve3, DoubleSide, GLSL3, Group, Mesh, Quaternion, RawShaderMaterial, Vector3, type IUniform } from 'three';
 import { PRECISION } from '../gfx/fullscreen.ts';
-import { capsule, smin, surfaceNets } from '../gfx/surfaceNets.ts';
+import { surfaceNets, type NetMesh } from '../gfx/surfaceNets.ts';
 import { ATMO_MEDIUM, ATMO_SURFACE } from '../sky/atmosphere.glsl.ts';
 import { OBJECT_SHADOW_GLSL } from '../sky/ObjectShadow.ts';
 import { SHADOW_GLSL } from '../sky/TerrainShadow.ts';
+import { gripField, HAND_BOX, shade, SLEEVE_BOX, sleeveField } from './hands.ts';
 
 /**
  * The broom and the rider's gloved hands, modelled in metres. Origin: the grip between both hands.
@@ -29,8 +30,8 @@ float bump(vec3 p, float m) {
   }
   if (m < 1.5) return (nz(p.xz * 6.3 + p.y * 4.0) * 0.5 + texture(uNoise, p.zy * 9.0 + p.x * 6.0).b * 0.5) * 0.00055;          // leather
   if (m < 2.5) {                                                                                                    // woollen cloth: soft creases and a twill weave
-    vec2 q = vec2(p.x * 0.8 + p.z * 0.6, p.y + p.x * 0.35 - p.z * 0.3); float far = smoothstep(0.35, 1.1, length(vRel));
-    return nz(q * vec2(0.9, 1.3)) * 0.0016 + (sin(q.x * 2400.0 + q.y * 1500.0) * sin(q.y * 2600.0)) * 0.00006 * (1.0 - far);
+    vec2 q = vec2(p.x * 0.8 + p.z * 0.6, p.y + p.x * 0.35 - p.z * 0.3); vec2 t = vec2(q.x * 2400.0 + q.y * 1500.0, q.y * 2600.0), w = fwidth(t);
+    return nz(q * vec2(0.9, 1.3)) * 0.0016 + sin(t.x) * sin(t.y) * 0.00006 * (1.0 - smoothstep(0.5, 1.5, max(w.x, w.y)));
   }
   return 0.0;
 }
@@ -60,7 +61,7 @@ void main() {
   vec3 ground = vec3(0.07, 0.075, 0.05) * (sunAt(alt) * max(uSunDir.y, 0.0) + skyIrradiance(vec3(0.0, 1.0, 0.0))) / PI;
   vec3 env = mix(ground, skyRadiance(vec3(r.x, max(r.y, 0.02), r.z)), smoothstep(-0.25, 0.25, r.y));
   c += (alb / PI * (skyIrradiance(n) + ground * PI * (0.5 - 0.5 * n.y)) + tint * env * Fa * (1.0 - rough * 0.6)) * ao;
-  fragColor = vec4(c, 1.0);
+  fragColor = vec4(c, 2.0); // in front of the clouds, see Clouds.render
 }`;
 
 interface Part {
@@ -106,55 +107,6 @@ const HANDLE = new CatmullRomCurve3(
 );
 const handleRadius = (t: number) => 0.0185 - 0.0045 * t + 0.0011 * Math.sin(t * 39) * Math.sin(t * 17 + 1) + 0.004 * Math.exp(-(((t - 0.985) / 0.02) ** 2)) - (t > 0.985 ? ((t - 0.985) / 0.015) ** 2 * 0.013 : 0);
 
-/** Right hand closed over the handle, seen from above: back of the hand, knuckles, thumb along the wood. */
-function handField(x: number, y: number, z: number): number {
-  const wrist = [0.088, 0.036, 0.066];
-  let palm = 1;
-  let fingers = 1;
-  for (let i = 0; i < 4; i++) {
-    const w = i - 1.5;
-    const zi = w * 0.0215;
-    const long = [0.97, 1.05, 1, 0.86][i];
-    const k = [-0.004 - 0.004 * long, 0.0385 + 0.002 * Math.cos(w), zi - 0.004];
-    palm = smin(palm, capsule(x, y, z, [wrist[0] - 0.012, wrist[1] - 0.002, wrist[2] + w * 0.009 - 0.006], k, 0.0135, 0.0118), 0.014);
-    const p = [-0.0315 * long, 0.0155, zi * 1.03];
-    const q = [-0.0255 * long, -0.0195, zi * 1.0];
-    const t = [0.001, -0.0285, zi * 0.96];
-    let f = capsule(x, y, z, k, p, 0.0117, 0.0106);
-    f = smin(f, capsule(x, y, z, p, q, 0.0104, 0.0098), 0.005);
-    f = smin(f, capsule(x, y, z, q, t, 0.0096, 0.0086), 0.005);
-    fingers = smin(fingers, f, 0.0035);
-  }
-  let thumb = capsule(x, y, z, [0.062, 0.026, 0.018], [0.036, 0.021, -0.034], 0.0165, 0.0135);
-  thumb = smin(thumb, capsule(x, y, z, [0.036, 0.021, -0.034], [0.0265, 0.013, -0.066], 0.0128, 0.0118), 0.006);
-  thumb = smin(thumb, capsule(x, y, z, [0.0265, 0.013, -0.066], [0.0215, 0.006, -0.09], 0.0112, 0.0092), 0.005);
-  let d = smin(palm, fingers, 0.007);
-  d = smin(d, thumb, 0.012);
-  d = smin(d, capsule(x, y, z, wrist, [0.121, 0.034, 0.112], 0.0235, 0.027), 0.02);
-  // gauntlet: a flared leather cuff that swallows the end of the sleeve
-  const a = [0.106, 0.035, 0.092];
-  const b = [0.158, 0.03, 0.166];
-  d = smin(d, capsule(x, y, z, a, b, 0.03, 0.047), 0.012);
-  // folds where the wrist bends
-  const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-  const along = ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1]) + (z - a[2]) * (b[2] - a[2])) / l;
-  d += 0.0011 * Math.sin(along * 330 + 2 * Math.sin(x * 60 - y * 90)) * Math.exp(-(((along + 0.008) / 0.016) ** 2));
-  d = Math.max(d, along - l * 0.98); // clean hem
-  // welt around the hem
-  d = smin(d, Math.hypot(Math.hypot(x - b[0] + (b[0] - a[0]) * 0.05, y - b[1], z - b[2] + (b[2] - a[2]) * 0.05) - 0.0465, along - l * 0.95) - 0.0028, 0.002);
-  // seam over the knuckles
-  d += 0.0007 * Math.exp(-(((x - 0.018) / 0.0022) ** 2)) * (y > 0.03 ? 1 : 0);
-  return d;
-}
-function sleeveField(x: number, y: number, z: number): number {
-  const a = [0.146, 0.031, 0.149];
-  const b = [0.245, 0.02, 0.3];
-  const c = [0.35, -0.035, 0.52];
-  // woollen folds run around the arm and gather at the elbow
-  const folds = 0.0021 * Math.sin((x + z) * 33 + 2.2 * Math.sin(y * 21 + x * 9)) + 0.0007 * Math.sin((x * 1.2 - y * 1.7 + z * 1.4) * 71 + 2 * Math.sin(z * 29));
-  return smin(capsule(x, y, z, a, b, 0.029, 0.054), capsule(x, y, z, b, c, 0.055, 0.07), 0.035) + folds;
-}
-
 function mirrored(out: Part, m: { position: Float32Array; normal: Float32Array; index: Uint32Array }, material: number, left: boolean, dz: number, ao: (x: number, y: number, z: number, ny: number) => number): void {
   const base = out.position.length / 3;
   const s = left ? -1 : 1;
@@ -167,15 +119,28 @@ function mirrored(out: Part, m: { position: Float32Array; normal: Float32Array; 
   for (let i = 0; i < m.index.length; i += 3) out.index.push(base + m.index[i], base + m.index[i + (left ? 2 : 1)], base + m.index[i + (left ? 1 : 2)]);
 }
 
-function build(): BufferGeometry {
-  const p: Part = { position: [], normal: [], aux: [], index: [] };
+const part = (): Part => ({ position: [], normal: [], aux: [], index: [] });
+function geometry(p: Part): BufferGeometry {
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(p.position), 3));
+  g.setAttribute('normal', new BufferAttribute(new Float32Array(p.normal), 3));
+  g.setAttribute('aux', new BufferAttribute(new Float32Array(p.aux), 4));
+  g.setIndex(new BufferAttribute(new Uint32Array(p.index), 1));
+  return g;
+}
+/** The right hand sits a little ahead of the grip, the left one behind it. */
+const RIGHT = -0.055;
+
+function build(): { broom: BufferGeometry; hand: BufferGeometry; sleeve: BufferGeometry } {
+  const p = part();
+  const right = part();
+  const arm = part();
   tube(p, HANDLE, handleRadius, 0, 150, 22);
-  const hand = surfaceNets(handField, [-0.05, -0.045, -0.105], [0.225, 0.095, 0.235], 0.0032);
-  const sleeve = surfaceNets(sleeveField, [0.05, -0.13, 0.06], [0.42, 0.12, 0.6], 0.0085);
-  const shade = (_x: number, y: number, _z: number, ny: number) => 0.45 + 0.55 * Math.min(1, Math.max(0, (y + 0.03) / 0.06)) * (0.75 + 0.25 * ny);
-  mirrored(p, hand, 1, false, -0.055, shade);
+  const hand = surfaceNets(gripField, ...HAND_BOX, 0.0032);
+  const sleeve = surfaceNets(sleeveField, ...SLEEVE_BOX, 0.0085);
+  mirrored(right, hand, 1, false, RIGHT, shade);
   mirrored(p, hand, 1, true, 0.075, shade);
-  mirrored(p, sleeve, 2, false, -0.055, () => 0.85);
+  mirrored(arm, sleeve, 2, false, RIGHT, () => 0.85);
   mirrored(p, sleeve, 2, true, 0.075, () => 0.85);
 
   // bristles: a bound bundle of twigs behind the rider
@@ -215,22 +180,85 @@ function build(): BufferGeometry {
     const ring = Array.from({ length: 25 }, (_, i) => new Vector3(Math.cos((i / 24) * 6.2832) * r + tail.x, Math.sin((i / 24) * 6.2832) * r * 0.9 + tail.y + 0.002, z));
     tube(p, new CatmullRomCurve3(ring), () => 0.0062, 4, 48, 8);
   }
-  const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(new Float32Array(p.position), 3));
-  g.setAttribute('normal', new BufferAttribute(new Float32Array(p.normal), 3));
-  g.setAttribute('aux', new BufferAttribute(new Float32Array(p.aux), 4));
-  g.setIndex(new BufferAttribute(new Uint32Array(p.index), 1));
-  return g;
+  return { broom: geometry(p), hand: geometry(right), sleeve: geometry(arm) };
 }
+
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+const ease = (a: number, b: number, x: number) => {
+  const t = clamp01((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+/** The right elbow, around which the arm rises to greet, and where it goes meanwhile. */
+const ELBOW = new Vector3(0.35, -0.035, 0.465);
+const LIFTED = new Vector3(0.0, 0.035, -0.16);
+const RAISED = new Quaternion().setFromUnitVectors(new Vector3(-0.262, 0.071, -0.454).normalize(), new Vector3(-0.12, 0.66, -0.62).normalize());
+/** Seconds: hand up, waving, back on the handle. */
+const WAVE = { up: 0.5, down: 1.85, end: 2.4 };
+
+const FORWARD = new Vector3(0, 0, -1);
 
 export class Broom {
   readonly group = new Group();
+  private readonly arm = new Group();
+  /** The hand from closed to open. The open ones arrive later, see openHands. */
+  private readonly hands: Mesh[] = [];
+  private readonly turn = new Quaternion();
+  private clock = Infinity;
+  private readonly material: RawShaderMaterial;
   constructor(shared: Record<string, IUniform>) {
     const material = new RawShaderMaterial({ glslVersion: GLSL3, uniforms: { ...shared, uOpacity: { value: 1 } }, vertexShader: PRECISION + VS, fragmentShader: PRECISION + ATMO_MEDIUM + ATMO_SURFACE + SHADOW_GLSL + OBJECT_SHADOW_GLSL + FS, side: DoubleSide });
-    const mesh = new Mesh(build(), material);
-    mesh.frustumCulled = false;
-    mesh.renderOrder = -10;
-    this.group.add(mesh);
+    this.material = material;
+    const g = build();
+    this.group.add(this.mesh(g.broom), this.arm);
+    this.arm.add(this.mesh(g.sleeve));
+    this.hands.push(this.mesh(g.hand));
+    this.arm.add(this.hands[0]);
+    for (const m of this.arm.children) m.position.copy(ELBOW).negate();
+    this.arm.position.copy(ELBOW);
     this.group.rotation.order = 'YXZ';
+  }
+
+  private mesh(g: BufferGeometry): Mesh {
+    const m = new Mesh(g, this.material);
+    m.frustumCulled = false;
+    m.renderOrder = -10;
+    return m;
+  }
+
+  /** Shapes of the hand on its way from half closed to open, built in a worker. */
+  openHands(shapes: NetMesh[]): void {
+    for (const s of shapes) {
+      const p = part();
+      mirrored(p, s, 1, false, RIGHT, shade);
+      const m = this.mesh(geometry(p));
+      m.position.copy(ELBOW).negate();
+      m.visible = false;
+      this.hands.push(m);
+      this.arm.add(m);
+    }
+  }
+
+  /** Let go with the right hand and wave. */
+  wave(): void {
+    if (this.clock > WAVE.end) this.clock = 0;
+  }
+
+  get waving(): boolean {
+    return this.group.visible && this.clock < WAVE.end - 0.2;
+  }
+
+  update(dt: number): void {
+    if (this.clock <= WAVE.end) this.show((this.clock += dt));
+  }
+
+  /** The arm t seconds after it let go. */
+  show(t: number): void {
+    const up = t > WAVE.end ? 0 : ease(0, WAVE.up, t) * (1 - ease(WAVE.down, WAVE.end, t));
+    const swing = Math.sin((t - WAVE.up) * Math.PI * 3.7) * ease(WAVE.up - 0.1, WAVE.up + 0.15, t) * (1 - ease(WAVE.down - 0.15, WAVE.down + 0.1, t));
+    this.arm.quaternion.identity().slerp(RAISED, up);
+    this.arm.quaternion.premultiply(this.turn.setFromAxisAngle(FORWARD, swing * 0.24));
+    this.arm.position.copy(ELBOW).addScaledVector(LIFTED, up);
+    const open = this.hands.length === 1 ? 0 : up < 0.12 ? 0 : up < 0.3 ? 1 : up < 0.55 ? 2 : 3;
+    this.hands.forEach((m, i) => (m.visible = i === open));
   }
 }

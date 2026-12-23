@@ -19,6 +19,10 @@ export interface Settings {
   /** Cinematic camera; belongs to the moment, so it is not remembered. */
   film: boolean;
   volume: number;
+  /** Yelkovan may turn up on rare occasions; how often the two have greeted each other; seconds of flight until the next visit, 0 when still open. */
+  guest: boolean;
+  met: number;
+  guestIn: number;
 }
 
 const KEY = 'samsun-sky';
@@ -27,7 +31,7 @@ const calm = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-red
 export function loadSettings(): Settings {
   const s: Settings = {
     lang: navigator.language?.toLowerCase().startsWith('tr') ? 'tr' : navigator.language ? 'en' : 'tr',
-    quality: 'high', dynamic: true, hour: 8.5, clouds: 0.36, fov: 64, tilt: calm() ? 0 : 0.62, sway: calm() ? 0 : 1, sensitivity: 1, invert: false, assist: true, labels: true, broom: true, film: false, volume: 0.6,
+    quality: 'high', dynamic: true, hour: 8.5, clouds: 0.36, fov: 64, tilt: calm() ? 0 : 0.62, sway: calm() ? 0 : 1, sensitivity: 1, invert: false, assist: true, labels: true, broom: true, film: false, volume: 0.6, guest: true, met: 0, guestIn: 0,
   };
   try {
     const o = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>;

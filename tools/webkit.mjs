@@ -1,6 +1,6 @@
-// Tries the app in the engine of Safari: controls with real mouse and key events, the tour, top speed and an overload.
-//   node tools/webkit.mjs [controls|flight|overload|memory]
-// Without a part it does the first three, in about a minute. `memory` takes another.
+// Tries the app in the engine of Safari: controls with real mouse and key events, the tour, top speed, an overload and Yelkovan.
+//   node tools/webkit.mjs [controls|flight|overload|greeting|memory]
+// Without a part it does the first four, in less than two minutes. `memory` takes another.
 // Needs macOS with the Xcode command line tools and the running app (npm run dev, or its address in SKY_URL).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, statSync } from 'node:fs';
@@ -55,6 +55,13 @@ if (part('overload')) {
   const r = run('load.js', '2560x1440', 40, 'visible');
   if (r) console.log(`  ${r.before} pictures per second at ${r.from}, then ${r.after} at ${r.to}`);
   check('the resolution gives way until the flight is fluid', !!r && (r.after > 57 || r.scale <= 0.56));
+}
+
+if (part('greeting')) {
+  console.log('Yelkovan, window 1512 x 860 on a Retina display');
+  const r = run('greet.js', '1512x860', 75, 'visible');
+  if (r) console.table(r.flight);
+  for (const [name, ok] of Object.entries(r?.checks ?? { 'the check came to its end': false })) check(name, ok);
 }
 
 if (process.argv[2] === 'memory') {

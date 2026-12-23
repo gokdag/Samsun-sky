@@ -13,6 +13,8 @@ import type { QualityName } from './core/quality.ts';
 import { WorldEnv } from './flight/WorldEnv.ts';
 import { Director } from './cinematic/Director.ts';
 import { DISSOLVE, SHOTS } from './cinematic/film.ts';
+import { Companion } from './yelkovan/Companion.ts';
+import type { Pose } from './yelkovan/Yelkovan.ts';
 
 const q = new URLSearchParams(location.search);
 const canvas = document.getElementById('view') as HTMLCanvasElement;
@@ -20,7 +22,9 @@ const size = q.get('size')?.split('x').map(Number) as [number, number] | undefin
 
 interface View {
   lon: number; lat: number; alt?: number; agl?: number; heading?: number; pitch?: number; roll?: number; fov?: number; date?: string; debug?: number; set?: Record<string, number>;
-  broom?: { yaw?: number; bank?: number };
+  broom?: { yaw?: number; bank?: number; wave?: number };
+  /** Yelkovan beside the camera: metres to the right, up and ahead, degrees relative to the view. */
+  yelkovan?: { right: number; up: number; ahead: number; yaw?: number; pitch?: number; bank?: number; pose?: Partial<Pose>; t?: number };
 }
 const RAD = Math.PI / 180;
 
@@ -30,6 +34,7 @@ const quality = q.get('quality') as QualityName | null;
 /** Engine without the application around it, for still images and measurements (tools/shot.mjs, tests). */
 async function bench(): Promise<void> {
   const engine = await Engine.create({ canvas, base, quality: quality ?? 'high', size });
+  const companion = new Companion(engine);
   const place = (v: View) => {
     const p = lonLatToWorld(v.lon, v.lat);
     engine.position.x = p.x;
@@ -45,6 +50,8 @@ async function bench(): Promise<void> {
       engine.broom.group.position.set(-o[0], -o[1], -o[2]);
       engine.broom.group.rotation.set(0.05, -RAD * ((v.heading ?? 0) + (v.broom.yaw ?? 0)), -(v.broom.bank ?? 0) * RAD, 'YXZ');
     }
+    if (v.broom?.wave !== undefined) engine.broom.show(v.broom.wave);
+    companion.show(v.yelkovan ? { ...v.yelkovan, heading: v.heading ?? 0 } : null);
     engine.terrain.uniforms.uDebug.value = v.debug ?? 0;
     for (const [k, x] of Object.entries(v.set ?? {})) {
       const path = k.split('.');
@@ -93,6 +100,7 @@ async function bench(): Promise<void> {
         const s = gpu.samples.slice(-n).sort((a, b) => a - b);
         return +s[n >> 1].toFixed(2);
       };
+      if (v.yelkovan) await companion.prepare();
       await settle(v);
       await run(12);
       const off: Record<string, [() => void, () => void]> = {
@@ -125,6 +133,7 @@ async function bench(): Promise<void> {
     },
     lonLatToWorld,
     async shot(v: View) {
+      if (v.yelkovan || v.broom?.wave !== undefined) await companion.prepare();
       await settle(v);
       engine.shadow.invalidate();
       engine.syncAdaptation = true;

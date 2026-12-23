@@ -92,7 +92,7 @@ Missing tiles never leave holes: a patch shows the best ancestor that is present
 - **Atmosphere** follows Hillaire 2020, with look-up tables for transmittance, multiple scattering, sky and haze. The sun is placed with the NOAA equations for the date of the satellite image and the chosen hour.
 - **Mountain shadows** come from a sweep over the height field: ten passes find the highest line of sight towards the sun for a thousand steps. A near window (20 km) and a far one (164 km) are nested.
 - **Tree and building shadows** use two sun-aligned depth maps around the rider.
-- **Clouds** are ray-marched at reduced resolution and accumulated over time. They are plausible July cumulus, not measured weather, and form more readily over real relief.
+- **Clouds** are ray-marched at reduced resolution and accumulated over time. They are plausible July cumulus, not measured weather, and form more readily over real relief. The broom, the hands and Yelkovan mark their pixels with an alpha of 2. The clouds are carried on a little way behind their edges, so that nothing moving close by leaves a hole in them.
 - **Exposure** follows the light, then adapts slowly to what the rider actually sees.
 
 ## Flight (`src/flight/`)
@@ -108,6 +108,23 @@ Missing tiles never leave holes: a patch shows the best ancestor that is present
 | Contact | ground, water, roofs and walls cannot be crossed at any speed, with or without the assist |
 
 `Rig.ts` is the rider's head: critically damped springs, a lean into turns, slight sway, and no shake. The cinematic camera is the same rig with a longer lens and a heavier head. `Controls.ts` merges keyboard, mouse, gamepad and touch into one input.
+
+## Yelkovan (`src/yelkovan/`)
+
+Another rider who drops by on rare occasions. The figure is an original design, and its shapes are computed, not downloaded.
+
+| File | Task |
+|---|---|
+| `Yelkovan.ts` | the mind, without rendering or DOM: sweeps past, flies ahead, dodges, grows trusting, greets, leaves |
+| `model.ts`, `model.worker.ts` | body, cape, broom and the rider's open hand, meshed from distance functions in a worker, behind the loading screen |
+| `Figure.ts`, `Threads.ts` | joints, wing beat, cloth and face in the shader; the two threads of vapour behind the cape |
+| `Companion.ts` | places both in the scene and has the GPU prepare them before the first visit |
+
+Yelkovan flies with the same `Flight.ts` as the rider, with other limits: a bank of up to 73° and 5 g instead of 62° and 3.2 g, but no more than 95 m/s in a chase, and only half of that once tired. The rider has more speed, Yelkovan has the tighter turns. A dodge usually goes towards the pursuer, so whoever comes in fast overshoots. Staying within 85 m without racing past builds trust in about four seconds, within 175 m in twenty. After that Yelkovan flies straight and waits.
+
+During the greeting Yelkovan leaves the flight model and moves in the rider's own frame, turned to face them. The distance therefore holds even if the rider turns, climbs or dives meanwhile.
+
+`src/app/Meeting.ts` decides when Yelkovan comes and what is said. Only time spent flying counts, not pauses or the tour, and it is kept in the browser's storage, so that a new session brings nobody back sooner. `src/audio/Bells.ts` synthesises the bells.
 
 ## App shell (`src/app/`, `src/ui/`)
 
@@ -132,12 +149,12 @@ The demo film is rendered by the running app, picture by picture, with a fixed t
 
 | Command | What it covers |
 |---|---|
-| `npm run test:unit` | flight model, coordinates, camera, route, place search, tree placement, frame pacing, resolution control |
+| `npm run test:unit` | flight model, coordinates, camera, route, place search, tree placement, frame pacing, resolution control, Yelkovan |
 | `npm run test:geo` | the shipped tiles: peaks, reservoirs, rivers, deltas, coast, districts, tour clearance |
-| `npm run test:e2e` | the app in Chrome: start at any hour, keyboard, mouse, gamepad and touch, terrain and wall contact, menus, streaming, light, skylines, recovery from a lost graphics context |
-| `node tools/webkit.mjs` | the running app in Safari's engine, on a Mac: controls with real mouse and key events, sound, tour, top speed, overload |
+| `npm run test:e2e` | the app in Chrome: start at any hour, keyboard, mouse, gamepad and touch, terrain and wall contact, menus, streaming, light, skylines, recovery from a lost graphics context, the greeting |
+| `node tools/webkit.mjs` | the running app in Safari's engine, on a Mac: controls with real mouse and key events, sound, tour, top speed, overload, the greeting |
 
-`tests/world.ts` reads the packed tiles with the app's own decoder. No test of the landscape uses mock geography. The tests for tree placement, frame pacing and resolution control use small synthetic inputs. In the browser tests, any error in the console fails the test, including draw calls that the graphics driver refuses.
+`tests/world.ts` reads the packed tiles with the app's own decoder. No test of the landscape uses mock geography. The tests for tree placement, frame pacing, resolution control and Yelkovan use small synthetic inputs. For Yelkovan, simulated riders with a slow, unsteady hand fly the whole chase: those who only push harder must lose, those who cut the corners must win in about half a minute, and a beginner who keeps at it must win as well. In the browser tests, any error in the console fails the test, including draw calls that the graphics driver refuses.
 
 The measuring tools in `tools/` are described in [PERFORMANCE.md](PERFORMANCE.md).
 

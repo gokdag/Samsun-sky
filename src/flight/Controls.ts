@@ -1,12 +1,12 @@
 import type { FlightInput } from './Flight.ts';
 import { wrap } from './Flight.ts';
 
-export type Action = 'menu' | 'map' | 'labels' | 'hud' | 'view' | 'tour' | 'time+' | 'time-' | 'photo' | 'fullscreen' | 'help' | 'film' | 'speed1' | 'speed2' | 'speed3' | 'speed4' | 'speed5' | 'mute';
+export type Action = 'menu' | 'map' | 'labels' | 'hud' | 'view' | 'tour' | 'time+' | 'time-' | 'photo' | 'fullscreen' | 'help' | 'film' | 'speed1' | 'speed2' | 'speed3' | 'speed4' | 'speed5' | 'mute' | 'greet';
 
 /** Physical key positions (event.code), so Turkish Q and F layouts work like any other. */
 export const KEYS: Record<string, Action> = {
   Escape: 'menu', KeyM: 'map', KeyL: 'labels', KeyH: 'hud', KeyV: 'view', KeyK: 'tour', BracketRight: 'time+', BracketLeft: 'time-', KeyP: 'photo', KeyF: 'fullscreen', F1: 'help', KeyG: 'film',
-  Digit1: 'speed1', Digit2: 'speed2', Digit3: 'speed3', Digit4: 'speed4', Digit5: 'speed5', KeyN: 'mute',
+  Digit1: 'speed1', Digit2: 'speed2', Digit3: 'speed3', Digit4: 'speed4', Digit5: 'speed5', KeyN: 'mute', KeyE: 'greet',
 };
 const FLY = new Set(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyC', 'ShiftLeft', 'ShiftRight', 'KeyX']);
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);

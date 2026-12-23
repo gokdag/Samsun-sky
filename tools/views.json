@@ -2,5 +2,7 @@
   {"name": "city", "lon": 36.335, "lat": 41.296, "agl": 140, "heading": 200, "pitch": -8, "date": "2026-07-28T08:30"},
   {"name": "forest", "lon": 36.03, "lat": 41.38, "agl": 90, "heading": 236, "pitch": -8, "date": "2026-07-28T08:30"},
   {"name": "delta", "lon": 36.1, "lat": 41.545, "agl": 60, "heading": 348, "pitch": -8, "date": "2026-07-28T08:30"},
-  {"name": "sea", "lon": 36.42, "lat": 41.33, "agl": 120, "heading": 230, "pitch": -4, "date": "2026-07-28T08:30"}
+  {"name": "sea", "lon": 36.42, "lat": 41.33, "agl": 120, "heading": 230, "pitch": -4, "date": "2026-07-28T08:30"},
+  {"name": "lake", "lon": 36.02, "lat": 40.92, "agl": 220, "heading": 200, "pitch": -3, "date": "2026-07-28T08:30", "broom": {}},
+  {"name": "lake with Yelkovan", "lon": 36.02, "lat": 40.92, "agl": 220, "heading": 200, "pitch": -3, "date": "2026-07-28T08:30", "broom": {}, "yelkovan": {"right": -2.9, "up": 0.5, "ahead": 6.4, "yaw": 180, "pose": {"open": 1}}}
 ]

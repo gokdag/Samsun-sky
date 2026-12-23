@@ -20,6 +20,8 @@ export interface HudState {
   agl: number;
   assist: number;
   atEdge: boolean;
+  /** Another rider in the air: bearing, distance, and whether a greeting would be answered. */
+  other: { heading: number; gap: number; near: boolean } | null;
 }
 
 const DEG = 180 / Math.PI;
@@ -47,6 +49,13 @@ export class Hud {
   private readonly ll: HTMLElement;
   private readonly note: HTMLElement;
   private readonly toastEl: HTMLElement;
+  private readonly ask: HTMLElement;
+  private readonly speech: HTMLElement;
+  private readonly who: HTMLElement;
+  private readonly words: HTMLElement;
+  private speechUntil = 0;
+  /** Where words of someone in the air stand, in pixels, while they do. */
+  said: [number, number, number, number] | null = null;
   readonly credit: HTMLButtonElement;
   readonly mapButton: HTMLButtonElement;
   private tick = 0;
@@ -76,6 +85,11 @@ export class Hud {
     this.note = make('div', 'note', this.el);
     this.toastEl = make('div', 'toast', this.el);
     this.toastEl.setAttribute('role', 'status');
+    this.ask = make('div', 'ask', this.el);
+    this.speech = make('div', 'speech', this.el);
+    this.speech.setAttribute('role', 'status');
+    this.who = make('b', '', this.speech);
+    this.words = make('q', '', this.speech);
     this.translate();
   }
 
@@ -84,12 +98,25 @@ export class Hud {
     this.credit.title = t('sources');
     this.mapButton.title = `${t('map')} (M)`;
     this.mapButton.setAttribute('aria-label', t('map'));
+    const key = document.createElement('kbd');
+    key.textContent = 'E';
+    this.ask.replaceChildren(key, t('greet'));
   }
 
   toast(text: string, seconds = 2.6): void {
     this.toastEl.textContent = text;
     this.toastEl.classList.add('on');
     this.toastUntil = performance.now() + seconds * 1000;
+  }
+
+  /** Words of someone in the air. */
+  say(who: string, words: string, seconds: number): void {
+    this.who.textContent = who;
+    this.words.textContent = words;
+    this.speech.classList.add('on');
+    this.speechUntil = performance.now() + seconds * 1000;
+    const { left, top, right, bottom } = this.speech.getBoundingClientRect();
+    this.said = [left, top, right, bottom];
   }
 
   private ctx(c: HTMLCanvasElement): { g: CanvasRenderingContext2D; w: number; h: number; d: number } {
@@ -112,6 +139,12 @@ export class Hud {
       this.toastUntil = 0;
       this.toastEl.classList.remove('on');
     }
+    if (this.speechUntil && performance.now() > this.speechUntil) {
+      this.speechUntil = 0;
+      this.said = null;
+      this.speech.classList.remove('on');
+    }
+    this.ask.classList.toggle('on', !!s.other?.near);
     if (this.el.classList.contains('bare')) return;
     const p = worldToLonLat(s.x, s.z);
     const conv = gridConvergence(p.lon, p.lat);
@@ -181,6 +214,35 @@ export class Hud {
       g.lineTo(x + 5, 1);
       g.fill();
     }
+    if (s.other) this.drawOther(g, w, half, f, s.other.heading - s.viewHeading, s.other.gap);
+  }
+
+  /** A bird on the horizon scale: where the other rider is, and how far. At the edge it shows which way to turn. */
+  private drawOther(g: CanvasRenderingContext2D, w: number, half: number, f: number, angle: number, gap: number): void {
+    const d = Math.atan2(Math.sin(angle), Math.cos(angle));
+    const inside = Math.abs(d) < half * 0.96;
+    const x = Math.min(w - 44, Math.max(44, inside ? w / 2 + Math.tan(d) * f : d < 0 ? 0 : w));
+    const text = `${num(gap < 100 ? Math.round(gap) : Math.round(gap / 10) * 10)} m`;
+    // a plate, because the scale lies over bright clouds as often as over dark hills
+    g.fillStyle = 'rgba(11, 29, 40, 0.78)';
+    g.fillRect(x - 32, 33, 64, 31);
+    g.strokeStyle = '#ffab8f';
+    g.lineWidth = 2.2;
+    g.lineCap = g.lineJoin = 'round';
+    g.beginPath();
+    g.moveTo(x - 10, 42);
+    g.quadraticCurveTo(x - 5, 36.5, x, 43);
+    g.quadraticCurveTo(x + 5, 36.5, x + 10, 42);
+    if (!inside) {
+      const k = Math.sign(d);
+      g.moveTo(x + k * 20, 37);
+      g.lineTo(x + k * 25, 41);
+      g.lineTo(x + k * 20, 45);
+    }
+    g.stroke();
+    g.fillStyle = '#fff';
+    g.font = '600 14px "Sofia Sans Semi Condensed Variable", sans-serif';
+    g.fillText(text, x, 48);
   }
 
   /** Cross-section of the ground straight ahead, with the rider's height and path. */

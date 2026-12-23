@@ -8,6 +8,11 @@ export class Wind {
   volume = 0.6;
   muted = false;
 
+  /** Where other sounds of the flight join in, so that volume and mute hold for all of them; null until sound may play. */
+  get output(): { ctx: AudioContext; to: AudioNode } | null {
+    return this.ctx?.state === 'running' ? { ctx: this.ctx, to: this.master } : null;
+  }
+
   /** Browsers only allow sound after a user gesture; call this from one. */
   start(): void {
     if (this.ctx) {

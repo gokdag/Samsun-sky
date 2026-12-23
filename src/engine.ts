@@ -1,4 +1,4 @@
-import { DataTexture, DepthTexture, FloatType, Frustum, HalfFloatType, LinearFilter, Matrix4, NoToneMapping, PerspectiveCamera, RedFormat, RGBAFormat, Scene, SRGBColorSpace, UnsignedByteType, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget, type IUniform, type Texture } from 'three';
+import { DataTexture, DepthTexture, FloatType, Frustum, HalfFloatType, LinearFilter, Matrix4, NoToneMapping, PerspectiveCamera, RedFormat, RGBAFormat, Scene, SRGBColorSpace, UnsignedByteType, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget, type IUniform, type Object3D, type Texture } from 'three';
 import { QUALITY, type Quality, type QualityName } from './core/quality.ts';
 import { gridConvergence, worldToLonLat } from './core/geo.ts';
 import { TileStore, type Manifest } from './data/TileStore.ts';
@@ -34,6 +34,8 @@ export class Engine {
   readonly camera = new PerspectiveCamera(64, 16 / 9, 0.08, 600000);
   readonly position = new Vector3(28000, 900, -2000); // world metres (doubles on the CPU)
   readonly scene = new Scene();
+  /** Fine things in the air, drawn after the clouds: a cloud far behind them must not cover them. */
+  readonly overlay = new Scene();
   readonly quality: Quality;
   readonly store: TileStore;
   readonly terrain: Terrain;
@@ -163,6 +165,36 @@ export class Engine {
     this.camera.updateProjectionMatrix();
   }
 
+  /** Depth of the current picture, for things drawn after it. */
+  get depth(): DepthTexture {
+    return this.target.depthTexture!;
+  }
+
+  /**
+   * Prepare new objects for their first appearance, so that the flight does not stutter when they show up.
+   * late: those drawn after the clouds.
+   */
+  async warm(objects: Object3D[], late: Object3D[]): Promise<void> {
+    const r = this.renderer;
+    const all = [...objects.map((o) => [o, false] as const), ...late.map((o) => [o, true] as const)];
+    const shown = <T>(o: Object3D, over: boolean, use: () => T): T => {
+      const was = o.visible;
+      o.visible = true;
+      r.setRenderTarget(over && this.clouds.drawn ? this.clouds.drawn : this.target);
+      const result = use();
+      r.setRenderTarget(null);
+      o.visible = was;
+      return result;
+    };
+    // One at a time: Safari holds up the next picture until everything that was begun is compiled.
+    for (const [o, over] of all) {
+      await shown(o, over, () => r.compileAsync(o, this.camera, this.scene));
+      // The driver finishes its work at the first use. Spend that time on a picture that is cleared before anyone sees it.
+      await new Promise(requestAnimationFrame);
+      shown(o, over, () => r.render(o, this.camera));
+    }
+  }
+
   /** heading: degrees clockwise from north, pitch: degrees above the horizon, roll: degrees. */
   look(heading: number, pitch: number, roll = 0): void {
     this.camera.rotation.set((pitch * Math.PI) / 180, (-heading * Math.PI) / 180, (-roll * Math.PI) / 180, 'YXZ');
@@ -238,6 +270,7 @@ export class Engine {
       this.buildings.prepareShadow(x, z, rad);
     });
     this.clouds.prepare(p, this.time, this.atmosphere.sunDir.y);
+    this.broom.update(dt);
     for (const f of this.onRender) f(dt);
     r.setRenderTarget(this.target);
     r.clear(true, true, false);
@@ -245,6 +278,10 @@ export class Engine {
     this.adapt(dt);
     this.post.exposure = this.autoExposure * this.adaptation * this.exposureBias;
     const image = this.clouds.render(cam, p, this.target.texture, this.target.depthTexture!);
+    if (this.clouds.drawn && this.overlay.children.some((o) => o.visible)) {
+      r.setRenderTarget(this.clouds.drawn);
+      r.render(this.overlay, cam);
+    }
     r.setRenderTarget(null);
     return image;
   }

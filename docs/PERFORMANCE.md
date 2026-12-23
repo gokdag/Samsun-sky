@@ -60,6 +60,21 @@ To hold 120 pictures per second, High lowers the resolution to 76 % over dense f
 
 WebKit has no GPU timer. Before the rework, the app took a steadily overloaded GPU for a slow display and never lowered the resolution. At Very high and 5120 × 2880 it stayed at 22 to 25 pictures per second. Now it reaches 42 to 46 there, at the lowest resolution it allows.
 
+## With Yelkovan in the air
+
+Measured on 23 December at High.
+
+| | Result |
+|---|---|
+| Shapes and shaders | prepared behind the loading screen; the start takes no longer (2.9 s either way, median of six starts each, in turns) |
+| Sweeping past the rider, Chrome, window 1600 × 900 | 780 pictures, longest gap 16.8 ms |
+| Flying side by side, greeting, farewell, Chrome | 1,148 pictures, longest gap 16.8 ms |
+| Sweeping past and greeting in Safari's engine, window 1512 × 860 on a Retina display | 60 pictures per second, longest gap 18 ms |
+| GPU time with Yelkovan close by, 1920 × 1080 | 0.2 to 0.3 ms more, measured in turns with the same view without Yelkovan |
+| Clouds carried on behind the edges of the broom and the hands | no difference over the city, 0.2 ms above the clouds |
+
+The first click on "Start flying" costs one pause of 130 to 280 ms, because the browser opens the sound device. That was the same before Yelkovan.
+
 ## Where the GPU time goes
 
 `profile.mjs` draws still views at High and 1920 × 1080 and switches off one feature at a time. The pictures are drawn back to back without a frame limit, which gives longer times than in flight. The figures compare features; they do not predict frame rates. Differences of about 1 ms are noise.
@@ -148,10 +163,14 @@ node tools/startup.mjs 3
 node tools/soak.mjs 7 high
 ```
 
-The next two are for Safari's engine and need a Mac with the Xcode command line tools. For another quality, set `SKY_URL` to `http://localhost:5188/?quality=low`.
+The next three are for Safari's engine and need a Mac with the Xcode command line tools. For another quality, set `SKY_URL` to `http://localhost:5188/?quality=low`.
 
 ```bash
 node tools/webkit.mjs
+```
+
+```bash
+node tools/webkit.mjs greeting
 ```
 
 ```bash
