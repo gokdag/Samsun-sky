@@ -4,7 +4,7 @@ DuckDB scans the national PBF in parallel; geometry is assembled with shapely in
 """
 import os, pickle, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import config as C
+import config as C, own
 import duckdb, numpy as np, shapely
 from pyproj import Transformer
 from shapely.geometry import LineString, MultiPolygon, Polygon
@@ -14,7 +14,8 @@ T0 = time.time()
 log = lambda *a: print(f"[{time.time() - T0:5.0f}s]", *a, flush=True)
 KEYS = ["natural", "waterway", "water", "wetland", "landuse", "highway", "railway", "aeroway", "man_made", "power", "place", "boundary",
         "leisure", "tourism", "historic", "bridge", "name", "name:tr", "name:en", "ele", "width", "lanes", "surface", "admin_level", "type",
-        "population", "intermittent", "tunnel", "ref", "wikidata", "leaf_type", "amenity", "crop", "area", "embankment", "layer"]
+        "population", "intermittent", "tunnel", "ref", "wikidata", "leaf_type", "amenity", "crop", "area", "embankment", "layer", "generator:source"]
+SEA = ["seamark:type", "seamark:name"] + ["seamark:light:" + k for k in ("character", "colour", "group", "height", "period", "range")]
 
 
 def main():
@@ -80,11 +81,12 @@ def main():
         elif "boundary" in t:
             lines.append((-i, dict(t, partial="1"), unary_union(out)))
     for i, lo, la, t in c.execute("SELECT id, lon, lat, tags FROM nd WHERE cardinality(tags) > 0").fetchall():
-        t = tagd(t)
-        if any(k in t for k in ("natural", "place", "man_made", "power", "historic", "tourism", "aeroway")):
+        sea = {k: t[k] for k in SEA if k in t} if str(t.get("seamark:type", "")).startswith("light") else {}; t = {**tagd(t), **sea}
+        if sea or any(k in t for k in ("natural", "place", "man_made", "power", "historic", "tourism", "aeroway")):
             points.append((i, t, (lo, la)))
     areas = [(i, t, g if g.is_valid else shapely.make_valid(g)) for i, t, g in areas]
-    pickle.dump(dict(lines=lines, areas=areas, points=points), open(os.path.join(C.WORK, "osm.pkl"), "wb"), protocol=4)
+    for q in (lines, areas, points): q.sort(key=lambda r: r[0])                                    # the database answers in any order; places thrown by lot depend on it
+    pickle.dump(dict(lines=lines, areas=areas, points=points, ways={i: wg[i] for i in own.WAYS if i in wg}), open(os.path.join(C.WORK, "osm.pkl"), "wb"), protocol=4)
     log("lines", len(lines), "areas", len(areas), "points", len(points))
     c.close(); os.remove(db)
     prov = [(t.get("name"), t.get("admin_level"), round(g.area / 1e6)) for _, t, g in areas if t.get("boundary") == "administrative"]

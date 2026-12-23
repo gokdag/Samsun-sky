@@ -19,6 +19,9 @@ import { Broom } from './flight/Broom.ts';
 import { Lightning } from './weather/Lightning.ts';
 import { Precipitation } from './weather/Precipitation.ts';
 import { Forest } from './world/Forest.ts';
+import { Lamps } from './world/Lamps.ts';
+import { Movers } from './world/Movers.ts';
+import { Structures } from './world/Structures.ts';
 import { Terrain } from './world/Terrain.ts';
 import { Undergrowth } from './world/Undergrowth.ts';
 
@@ -51,6 +54,12 @@ export class Engine {
   readonly post: Post;
   readonly forest: Forest;
   readonly buildings: Buildings;
+  /** Bridges, tunnels, the airport and landmarks. */
+  readonly structures: Structures;
+  /** Lights that are seen from afar as points. */
+  readonly lamps: Lamps;
+  /** Flags, cable car, birds, animals, wind turbines. */
+  readonly movers: Movers;
   readonly undergrowth: Undergrowth;
   readonly objects: ObjectShadow;
   readonly clouds: Clouds;
@@ -90,7 +99,7 @@ export class Engine {
     const manifest = (await res.json()) as Manifest;
     const e = new Engine(o, manifest);
     e.terrain.uniforms.uGround.value = await loadGround(o.base, e.quality.anisotropy);
-    await e.buildings.init();
+    await Promise.all([e.buildings.init(), e.structures.init(), e.lamps.init(o.base), e.movers.init()]);
     return e;
   }
 
@@ -141,8 +150,16 @@ export class Engine {
     this.forest = new Forest(r, this.store, this.shared, this.heights, this.quality, this.reversed, this.objects);
     this.buildings = new Buildings(options.base, this.shared, this.quality.buildings, this.objects.vp);
     this.scene.add(this.buildings.group);
+    this.structures = new Structures(options.base, this.shared, this.quality.buildings, this.objects.vp);
+    this.scene.add(this.structures.group);
+    this.lamps = new Lamps(this.shared);
+    this.scene.add(this.lamps.mesh);
+    this.movers = new Movers(options.base, this.shared, this.objects.vp);
+    this.scene.add(this.movers.group);
     this.objects.add(this.forest.shadowGroup);
     this.objects.add(this.buildings.shadowGroup);
+    this.objects.add(this.structures.shadowGroup);
+    this.objects.add(this.movers.shadowGroup);
     this.store.onEvict = (t) => this.forest.evict(t);
     this.scene.add(this.forest.group);
     this.undergrowth = new Undergrowth(this.store, this.shared, this.quality.undergrowth, this.quality.samples > 0);
@@ -289,6 +306,10 @@ export class Engine {
     this.forest.update(p, cam.getWorldDirection(this.forward), this.frustum);
     this.buildings.update(p, this.frustum);
     const ground = Math.max(0, this.heights.height(p.x, p.z));
+    this.structures.update(p, this.frustum, dt, ground, this.post.exposure);
+    this.lamps.update(this.post.exposure);
+    this.movers.update(dt, p, this.air.here, (2 * Math.tan((cam.fov * Math.PI) / 360)) / this.height, (x, z) => this.heights.height(x, z));
+    this.terrain.uniforms.uSkirt.value = this.structures.below ? 0 : 1;
     this.undergrowth.update(p, Math.max(0, p.y - ground), this.frustum);
     const u = this.terrain.uniforms;
     (u.uCam.value as Vector3).copy(p);
@@ -301,10 +322,11 @@ export class Engine {
     this.objects.update(p, this.forward, ground, this.atmosphere.sunDir, (x, z, rad) => {
       this.forest.prepareShadow(x, z, rad);
       this.buildings.prepareShadow(x, z, rad);
+      this.structures.prepareShadow(x, z, rad);
     });
     this.clouds.prepare(p, this.time, dt, this.atmosphere.sunDir.y);
     this.broom.update(dt);
-    this.precipitation.update(dt, p, this.air, this.depth);
+    this.precipitation.update(dt, p, this.air, this.depth, Math.min(1, this.structures.dusk * 1.6)); // dry ten metres behind the mouth
     for (const f of this.onRender) f(dt);
     r.setRenderTarget(this.target);
     r.clear(true, true, false);

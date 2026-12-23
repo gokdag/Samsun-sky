@@ -73,7 +73,7 @@ export class App implements MenuHost, MeetingHost, Recoverable {
   private constructor(readonly engine: Engine, readonly places: Places, base: string, settings: Settings) {
     this.settings = settings;
     setLang(settings.lang);
-    this.env = new WorldEnv(engine.store, engine.heights, engine.buildings);
+    this.env = new WorldEnv(engine.store, engine.heights, engine.buildings, engine.structures.solids);
     this.flight = new Flight(this.env);
     this.map = new MapView(places, base);
     this.hud = new Hud(places, engine.heights, this.map);
@@ -199,7 +199,7 @@ export class App implements MenuHost, MeetingHost, Recoverable {
     let calm = 0;
     while (performance.now() - from < 20000 && calm < 3) {
       await new Promise((r) => setTimeout(r, 40));
-      const left = this.engine.store.remaining + (this.engine.buildings.idle ? 0 : 1);
+      const left = this.engine.store.remaining + (this.engine.buildings.idle && this.engine.structures.idle ? 0 : 1);
       most = Math.max(most, left);
       this.bar.style.setProperty('--p', String(1 - left / most));
       calm = left === 0 ? calm + 1 : 0;
@@ -445,7 +445,7 @@ export class App implements MenuHost, MeetingHost, Recoverable {
     }
     this.wind.update(f.info.speed, Math.sin(e.time * 0.7) * 0.5 + Math.sin(e.time * 1.9) * 0.3, this.mode !== 'menu' && !this.busy);
     const { air, position: p } = e;
-    this.rain.update(p.y > air.here.melt ? 0 : Precipitation.rate(air, p.y), f.info.speed);
+    this.rain.update(p.y > air.here.melt ? 0 : Precipitation.rate(air, p.y) * (1 - this.engine.structures.dusk), f.info.speed);
   }
 
   /** Trade a little sharpness for smooth motion when the computer cannot keep up. */

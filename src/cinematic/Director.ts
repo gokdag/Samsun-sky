@@ -90,7 +90,7 @@ export class Director {
     const from = performance.now();
     for (let calm = 0; calm < 3 && performance.now() - from < limit; ) {
       e.expose(0);
-      calm = e.store.idle && e.buildings.idle ? calm + 1 : 0;
+      calm = e.store.idle && e.buildings.idle && e.structures.idle ? calm + 1 : 0;
       await new Promise((r) => setTimeout(r, calm ? 0 : 6));
     }
   }
@@ -137,7 +137,7 @@ export class Director {
       e.post.smooth = false;
       e.syncAdaptation = true;
     }
-    if (!e.store.idle || !e.buildings.idle) await this.settle();
+    if (!e.store.idle || !e.buildings.idle || !e.structures.idle) await this.settle();
     const open = 0.5 / fps / moments;
     this.acc.begin();
     let image = null;

@@ -125,7 +125,7 @@ export class MapView {
       const water = p.k === 'water' || p.k === 'dam';
       const font = water ? `italic 500 ${p.r <= 1 ? 14 : 12.5}px ${serif}` : p.k === 'peak' ? `500 12px ${sans}` : p.k === 'place' ? `${p.r <= 2 ? 700 : 500} ${p.r === 0 ? 19 : p.r <= 2 ? 15 : 13}px ${sans}` : `500 12px ${sans}`;
       const label = p.k === 'peak' ? `${p.n} ${Math.round(p.ele ?? p.y)}` : p.n;
-      put(label, p.x, p.z, font, water ? '#b9e4f4' : p.k === 'peak' ? '#f3d9a4' : '#ffffff', water ? null : p, p.k === 'place' ? sky(p) : null);
+      put(label, p.x, p.z, font, water ? '#b9e4f4' : p.k === 'peak' ? '#f3d9a4' : p.k === 'landmark' ? '#ffe3a8' : '#ffffff', water ? null : p, p.k === 'place' ? sky(p) : null);
     }
     for (const d of this.centres) put(d.n, d.x, d.z, `700 15px ${sans}`, 'rgba(255,255,255,.9)', null, sky(d));
   }

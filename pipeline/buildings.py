@@ -6,8 +6,9 @@ and the footprint size.  Roof colour is sampled from the 2026 Sentinel-2 image.
 """
 import os, pickle, struct, sys, time, zlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import config as C, grid as G, hydro, imagery as I
+import config as C, grid as G, hydro, imagery as I, own
 import duckdb, numpy as np, rasterio, shapely
+from detail import ROAD
 from scipy import ndimage as ndi
 
 T0 = time.time()
@@ -17,6 +18,16 @@ L = 8
 
 def sample(a, x, y, order=1):
     return ndi.map_coordinates(a, [y, x], order=order, mode="nearest")
+
+
+def modelled():
+    """Middle lines of the modelled roads where they leave the terrain, half their width, and how far they lie above it (below: negative)."""
+    p, w, y = [], [], []
+    for e in pickle.load(open(f"{C.WORK}/roads3d.pkl", "rb"))[0]:
+        d = (e.h - e.g).astype("f8"); d = (d[1:] + d[:-1]) / 2; on = (d < -0.5) | (d > 0.35)
+        if on.any() and not (e.tunnel or e.bridge):
+            q = np.stack([e.p[:, 0] + C.ORIGIN_E, C.ORIGIN_N - e.p[:, 1]], 1); p.append(np.stack([q[:-1], q[1:]], 1)[on]); w.append(np.full(on.sum(), e.w / 2)); y.append(d[on])
+    return shapely.linestrings(np.concatenate(p)), np.concatenate(w), np.concatenate(y)
 
 
 def main():
@@ -34,7 +45,17 @@ def main():
     cen = shapely.centroid(geo); cx, cy = shapely.get_x(cen), shapely.get_y(cen); area = shapely.area(geo)
     prov = hydro.province().buffer(2500); shapely.prepare(prov)
     keep = shapely.contains_xy(prov, cx, cy) & (area > 14) & (area < 80000)
-    geo, hgt, flo, cls, src, cx, cy, area = [v[keep] for v in (geo, hgt, flo, cls, src, cx, cy, area)]
+    rnd = np.zeros((len(geo), 4)); rnd[keep] = np.random.default_rng(55).random((int(keep.sum()), 4))     # drawn before any house is left out, so that the others keep their looks
+    keep &= ~own.replaced(cx - C.ORIGIN_E, C.ORIGIN_N - cy)
+    # Photographs from above also show bridges, and the machine took some of them for buildings.
+    deck = [g.buffer((ROAD.get(t.get("highway"), (3.4, 6))[0]) / 2) for _, t, g in hydro.osm()["lines"] if t.get("bridge") not in (None, "no") and ("highway" in t or "railway" in t) and g.length > 15]; tree = shapely.STRtree(deck); under = np.zeros(len(geo), bool)
+    a, b = tree.query(geo, predicate="intersects"); np.maximum.at(under, a, shapely.area(shapely.intersection(geo[a], np.array(deck, dtype=object)[b])) > 0.3 * area[a]); log("left out: %d replaced by models, %d that are bridges" % (own.replaced(cx - C.ORIGIN_E, C.ORIGIN_N - cy).sum(), (under & keep).sum())); keep &= ~under
+    # Nor can a house stand over a carriageway that runs below it: there the map's road and the map's house disagree by some metres.
+    # What the machine saw in the middle of an open carriageway was a lorry, a gantry or the mouth of a tunnel.
+    line, half, low = modelled(); road = shapely.buffer(line, half, cap_style="flat"); a, b = shapely.STRtree(road).query(geo, predicate="intersects"); over = np.zeros(len(geo))
+    np.add.at(over, a, np.where((low[b] < -2.5) | (src[a] != "OpenStreetMap"), shapely.area(shapely.intersection(geo[a], road[b])) / area[a], 0)); log("left out: %d on or over a carriageway" % ((over > 0.25) & keep).sum()); keep &= over <= 0.25
+    cut = low < 0; line, half, low = line[cut], half[cut], low[cut]
+    geo, hgt, flo, cls, src, cx, cy, area, rnd = [v[keep] for v in (geo, hgt, flo, cls, src, cx, cy, area, rnd)]
     log("footprints in the province", len(geo), "OSM", int((src == "OpenStreetMap").sum()))
 
     # --- height -------------------------------------------------------------------------------------------
@@ -51,7 +72,6 @@ def main():
     base = mean * size
     ratio = known[k] / base[k]
     log("tagged heights %d: median tagged %.1f m, estimate before scaling %.1f m, median ratio %.2f, correlation %.2f" % (k.sum(), np.median(known[k]), np.median(base[k]), np.median(ratio), np.corrcoef(known[k], base[k])[0, 1]))
-    rnd = np.random.default_rng(55).random((len(geo), 4))
     # one gain for the urban range only: villages (mean below 5 m) are one and two storeys either way
     gain = np.interp(mean, [3.5, 9], [1.0, float(np.clip(np.median(ratio), 1.0, 1.5))])
     est = base * gain * (0.86 + 0.28 * rnd[:, 0])
@@ -80,7 +100,9 @@ def main():
     big = n > 200; ring[big] = shapely.get_exterior_ring(env[big]); n = shapely.get_num_coordinates(ring)
     xy = shapely.get_coordinates(ring); start = np.concatenate([[0], np.cumsum(n)])
     dem = np.load(f"{C.WORK}/dem_final7.npy", mmap_mode="r"); f = lambda x, y: sample(np.asarray(dem), (x - I.WEST) / 20 + 1, (I.NORTH - y) / 20 + 1)
-    zv = f(xy[:, 0], xy[:, 1]); lo = np.minimum.reduceat(zv, start[:-1]); hi = np.maximum.reduceat(zv, start[:-1])
+    zv = f(xy[:, 0], xy[:, 1]); pt = shapely.points(xy)
+    a, b = shapely.STRtree(shapely.buffer(line, half + 1.5 - 1.2 * low)).query(pt, predicate="intersects"); np.minimum.at(zv, a, zv[a] + np.minimum(low[b] + np.maximum(shapely.distance(pt[a], line[b]) - half[b] - 1.5, 0) / 1.2, 0))   # walls go down to the slope of a cutting
+    lo = np.minimum.reduceat(zv, start[:-1]); hi = np.maximum.reduceat(zv, start[:-1])
     ground = lo * 0.35 + hi * 0.65                                 # the entrance side of a house on a slope
     deep = np.clip(ground - lo + 2.0, 2.0, 25.0)
     pickle.dump(dict(xy=xy.astype("f8"), start=start), open(f"{C.WORK}/footprints.pkl", "wb"), protocol=4)

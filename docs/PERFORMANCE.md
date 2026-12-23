@@ -1,19 +1,20 @@
 # Performance
 
-Measured on one computer. The tour, Safari's engine, the start and the weather were measured on 23 December 2026 with the live weather built in, everything else on 22 December, before it was added. The tools are in `tools/`, so every figure can be measured again. All but one of them switch the live weather off, so that the sky is the same every time.
+Measured on one computer on 23 December 2026, with the live weather, the bridges, the airport and the landmarks built in. Older figures say so. The tools are in `tools/`, so every figure can be measured again. All but one of them switch the live weather off, so that the sky is the same every time.
 
 ## In short
 
 | | Result |
 |---|---|
 | 60 Hz, 1920 × 1080, all four quality levels | 60 pictures per second over all six landscapes of the tour, no picture missed |
-| The same at High in rain, snow or broken clouds | 60 pictures per second, one single gap of 30 ms in rain |
+| All twelve landmarks at High | 60 pictures per second, no picture missed |
+| The tour at High in rain, snow or broken clouds, before the landmarks | 60 pictures per second, one single gap of 30 ms in rain |
 | Built-in 120 Hz display, High (the default), before the live weather | 120 pictures per second, evenly spaced |
 | Built-in 120 Hz display, Very high, before the live weather | an even 60 pictures per second at reduced resolution |
-| Safari's engine, High | 60 pictures per second over all six landscapes, landscape complete after 3.4–4.2 s |
-| Start with an empty cache, files on the same computer | menu after 0.8 s, landscape complete after 2.9 s, or 3.4 s in the production build |
-| Download for the start | about 45 MB at High, 27 MB at Low |
-| Memory after 8,554 loaded tiles | no growth |
+| Safari's engine, High | 60 pictures per second over all six landscapes and 59 to 60 at the landmarks, landscape complete after 3.5 s, or 5.8 s the first time |
+| Start with an empty cache, files on the same computer | menu after 0.8 s, landscape complete after 2.7 s |
+| Download for the start | about 54 MB at High, 33 MB at Low |
+| Memory after 7,342 loaded tiles | no growth |
 
 ## The computer
 
@@ -23,23 +24,37 @@ This is a fast laptop. Slower computers, Windows, Linux, phones and Firefox were
 
 ## Flying the tour at 60 Hz
 
-`flybench.mjs` flies the six legs of the tour (Samsun waterfront, Kızılırmak Delta, Mount Nebiyan, Altınkaya and Şahinkaya, Yeşilırmak valley, Lake Ladik and Akdağ) for 1.5 to 3 seconds each in a browser without a window. At 60 Hz a picture is due every 16.7 ms. A missed one would show as 33 ms.
+`flybench.mjs` flies the six legs of the tour (Samsun waterfront, Kızılırmak Delta, Mount Nebiyan, Altınkaya and Şahinkaya, Yeşilırmak valley, Lake Ladik and Akdağ) for 1.5 seconds each in a browser without a window. At 60 Hz a picture is due every 16.7 ms. A missed one would show as 33 ms.
 
 | Quality, window 1920 × 1080 | Pictures per second | 99 % within | Longest gap | GPU | CPU | Drawn resolution | New place ready after |
 |---|---|---|---|---|---|---|---|
-| Low | 60 | 21.1 ms | 21.1 ms | 4.3–7.5 ms | 1.8–2.4 ms | 1536 × 864 | 0.6–1.0 s |
-| Medium | 60 | 20.7 ms | 20.7 ms | 8.7–10.4 ms | 0.8–2.6 ms | 1920 × 1080 | 0.6–1.4 s |
-| High | 60 | 20.4 ms | 20.5 ms | 9.8–13.4 ms | 1.1–2.4 ms | 1920 × 1080 | 0.6–2.5 s |
-| Very high | 60 | 18.9 ms | 19.1 ms | 10.4–16.2 ms | 1.1–1.5 ms | 1920 × 1080 down to 1399 × 787 | 0.8–4.5 s |
-| High on a Retina window of 1600 × 900 | 60 | 19.1 ms | 19.6 ms | 11.6–14.4 ms | 1.0–1.2 ms | 2400 × 1350 down to 2074 × 1167 | 0.6–2.4 s |
+| Low | 60 | 19.8 ms | 19.8 ms | 5.0–5.8 ms | 0.9–1.6 ms | 1536 × 864 | 0.5–1.0 s |
+| Medium | 60 | 19.5 ms | 19.5 ms | 8.6–10.5 ms | 1.1–1.4 ms | 1920 × 1080 | 0.6–1.5 s |
+| High | 60 | 19.0 ms | 19.0 ms | 10.2–13.5 ms | 1.2–1.8 ms | 1920 × 1080 | 0.6–2.5 s |
+| Very high | 60 | 20.6 ms | 20.6 ms | 10.8–17.0 ms | 1.4–2.0 ms | 1920 × 1080 down to 1432 × 806 | 0.8–4.4 s |
+| High on a Retina window of 1600 × 900 | 60 | 19.3 ms | 19.3 ms | 11.5–14.4 ms | 1.5–1.8 ms | 2400 × 1350 down to 2046 × 1151 | 0.6–2.4 s |
 
 GPU and CPU are times per picture; the ranges cover the six legs.
 
 On this computer **High is the better choice than Very high**. Very high draws up to 640,000 trees, but has to lower the resolution so far that forests look less sharp.
 
+## At bridges, the airport and the landmarks
+
+With `famous` as its last argument, `flybench.mjs` takes off from the twelve places in the tab "Landmarks" and flies straight on for 1.5 seconds each.
+
+| High, window 1920 × 1080 | |
+|---|---|
+| Pictures per second | 60 at every place |
+| 99 % within, longest gap | 19.1 ms |
+| GPU | 8.1 ms (bird sanctuary) to 12.3 ms (flag pole of Kavak, with 151,000 trees around it) |
+| CPU | 1.0–2.1 ms |
+| Place ready after | 0.5–2.5 s |
+
+What the structures cost was measured in turns with the same view without them, as still pictures of 1600 × 900: 0.5 to 0.6 ms of GPU time over the city, at a viaduct, the airport and the ship, 0.4 ms at the stadium, and nothing measurable over forest, delta and sea.
+
 ## With live weather
 
-The same tour at High, 1920 × 1080, 2 to 3 seconds for each leg, under invented weather that covers the whole region:
+The tour at High, 1920 × 1080, 2 to 3 seconds for each leg, under invented weather that covers the whole region. Measured before the bridges and landmarks were added:
 
 | Weather | Pictures per second | 99 % within | Longest gap | GPU | Drawn resolution |
 |---|---|---|---|---|---|
@@ -75,14 +90,17 @@ These figures are from before the live weather. The GPU time has grown by 1 to 2
 | Flight | Result |
 |---|---|
 | Tour, window 1512 × 860 on a Retina display, drawn at 2268 × 1290 | 60 pictures per second on all six legs, longest gap 25 ms, never a lower resolution |
-| Top speed, 320 m/s and up to 736 m/s with boost | 58 to 60 pictures per second, longest gap 35 and 40 ms in two runs and 100 ms in a third, finest ground below the rider in every picture |
+| The twelve landmarks, same window | 59 to 60 pictures per second, one single longer gap in each of two runs (36 and 51 ms), otherwise at most 29 ms, ready after 0.6 to 2.5 s |
+| Top speed, 320 m/s and up to 736 m/s with boost | 58 to 60 pictures per second, longest gap 22 and 39 ms in two runs, finest ground below the rider in every picture |
 | Dense forest, window 2560 × 1440 on a Retina display | 42 pictures per second at 3840 × 2160, then 59 at 2840 × 1598 within six seconds |
+
+The first start after an update takes about two seconds longer, because WebKit compiles the shaders then: 5.8 s until the landscape is complete, 3.5 s afterwards.
 
 WebKit has no GPU timer. Before the rework, the app took a steadily overloaded GPU for a slow display and never lowered the resolution. At Very high and 5120 × 2880 it stayed at 22 to 25 pictures per second. Now it reaches 42 to 46 there, at the lowest resolution it allows.
 
 ## With Yelkovan in the air
 
-Measured on 23 December at High.
+Measured at High, before the bridges and landmarks were added.
 
 | | Result |
 |---|---|
@@ -97,7 +115,7 @@ The first click on "Start flying" costs one pause of 130 to 280 ms, because the 
 
 ## Where the GPU time goes
 
-`profile.mjs` draws still views at High and 1920 × 1080 and switches off one feature at a time. The pictures are drawn back to back without a frame limit, which gives longer times than in flight. The figures compare features; they do not predict frame rates. Differences of about 1 ms are noise.
+This section is from 22 December, before the live weather and the landmarks. `profile.mjs` draws still views at High and 1920 × 1080 and switches off one feature at a time. The pictures are drawn back to back without a frame limit, which gives longer times than in flight. The figures compare features; they do not predict frame rates. Differences of about 1 ms are noise.
 
 | View | Whole picture | Ground and water | Edge smoothing (4 × MSAA) | Clouds | Trees | Tree and building shadows |
 |---|---|---|---|---|---|---|
@@ -122,38 +140,39 @@ The last row is slower again because finer foliage, better clouds and light were
 
 ## Start and streaming
 
-`startup.mjs` with an empty cache, seven runs on the development server and three of the production build:
+`startup.mjs` with an empty cache, five runs each:
 
 | | Menu appears | Landscape complete |
 |---|---|---|
-| Development server | 0.8–0.9 s | 2.6–3.3 s, on average 2.9 s |
-| Production build | 0.8 s | 3.2–3.7 s, on average 3.4 s |
+| Development server | 0.8 s | 2.5–2.7 s, on average 2.7 s |
+| Production build | 0.8 s | 2.4–3.2 s, on average 2.7 s |
 
-The version before the live weather took 2.4 to 3.0 s in the same hour, on average 2.7 s: there are more shaders to prepare now.
-
-The files came from the same computer. Over the internet the download is added, for example 7 s at 50 Mbit/s.
+The files came from the same computer. Over the internet the download is added, for example 9 s at 50 Mbit/s.
 
 | Download for the start | High | Low |
 |---|---|---|
 | Landscape tiles | 32.6 MB (312 files) | 15.5 MB (148 files) |
 | Ground textures | 9.7 MB | 9.7 MB |
+| Bridges, landmarks and other structures | 8.8 MB (44 files) | 5.6 MB (14 files) |
 | Buildings, names, map | 2.5 MB | 1.5 MB |
 | Program and fonts, compressed | about 0.4 MB | about 0.4 MB |
+
+A jump to any of the 22 take-off places takes at most 1.2 s at Low, 1.5 s at Medium, 3.2 s at High and 4.4 s at Very high (`arrivals.mjs`). Over the Yeşilırmak valley at Medium it once took 20 s: the tile store had set aside room for six tiles that stay although the view does not ask for them. There were fifteen, so two tiles found no room and were fetched over and over. It counts them now (`tests/unit/tiles.test.ts`).
 
 The ground keeps up at any speed. In two flights of 12 seconds across the Canik Mountains, at 320 m/s and with boost at 768 m/s, the finest terrain and ground detail were present below the rider in every picture, and no picture was missed. `tests/e2e/streaming.spec.ts` repeats this at 320 m/s.
 
 ## Memory
 
-`soak.mjs` jumps through all six tour legs seven times and reads the memory after each round, after a garbage collection in all threads.
+`soak.mjs` jumps through all six tour legs six times and reads the memory after each round, after a garbage collection in all threads.
 
-| | After round 1 | After round 7 |
+| | After round 1 | After round 6 |
 |---|---|---|
-| Tiles loaded so far | 1,390 | 8,554 |
-| Tiles kept | 447 | 447 |
-| Page (macOS footprint) | 442 MB | 428 MB |
-| JavaScript heaps of all threads | 12 MB | 13 MB |
-| Data buffers | 226 MB | 226 MB |
-| GPU process | 619 MB | 616 MB |
+| Tiles loaded so far | 1,387 | 7,342 |
+| Tiles kept | 445 | 445 |
+| Page (macOS footprint) | 461 MB | 448 MB |
+| JavaScript heaps of all threads | 14 MB | 14 MB |
+| Data buffers | 236 MB | 236 MB |
+| GPU process | 635 MB | 552 MB |
 
 The live weather adds nothing that piles up: after 60 refreshes in a row the heap of the page had grown from 198 to 199 MB, and the number of workers, textures and shaders was the same.
 
@@ -169,6 +188,18 @@ Start the app with `npm run dev`, close other heavy programs, then run one tool 
 
 ```bash
 node tools/flybench.mjs 1920x1080 high 5
+```
+
+The same at the landmarks:
+
+```bash
+node tools/flybench.mjs 1920x1080 high 1.5 1 '' famous
+```
+
+How long a jump to each take-off place takes:
+
+```bash
+node tools/arrivals.mjs medium
 ```
 
 The same in rain. The values are those of `src/weather/field.ts`:
@@ -190,7 +221,7 @@ node tools/startup.mjs 3
 ```
 
 ```bash
-node tools/soak.mjs 7 high
+node tools/soak.mjs 6 high
 ```
 
 How much of the sky the clouds really cover, compared with what was asked for:
@@ -203,6 +234,10 @@ The next ones are for Safari's engine and need a Mac with the Xcode command line
 
 ```bash
 node tools/webkit.mjs
+```
+
+```bash
+node tools/webkit.mjs places
 ```
 
 ```bash

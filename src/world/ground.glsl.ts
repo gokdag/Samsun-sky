@@ -38,17 +38,19 @@ float crag(vec2 q) {
   vec2 w = texture(uNoise, vec2(q.x * (31.0 / 8192.0), q.y / 290.0)).rb - 0.5; float x = q.x / 8192.0 + w.x * 0.0085, y = q.y + w.y * 26.0;      // beds dip, joints wander
   return 5.2 * texture(uNoise, vec2(x * 19.0, y / 92.0)).r + 2.6 * texture(uNoise, vec2(x * 53.0, y / 260.0 + 0.3)).g + 1.1 * texture(uNoise, vec2(x * 131.0, y / 47.0)).b + 0.25 * texture(uNoise, vec2(x * 409.0, y / 17.0)).g;
 }
+// How much of a satellite pixel in a town is roof or paving, by its share of blue.
+float paved(vec3 macro) { return smoothstep(0.58, 0.80, macro.b / max(macro.g, 1e-3)) * smoothstep(-0.02, 0.02, macro.r - macro.g * 0.95); }
 vec3 shadeGround(vec3 macro, vec3 N, vec3 V, float dist, float svf, float shadow, float canopy, int cls, int road, float sdRoad, float shore, bool hasDet) {
   vec3 albedo = macro; float ao = 1.0; vec3 n = N;
   vec2 p = vWorld.xz;
-  float green = smoothstep(-0.01, 0.03, macro.g - macro.r);
+  float green = smoothstep(-0.01, 0.03, macro.g - macro.r), paving = hasDet && cls == 6 ? paved(macro) * smoothstep(0.90, 0.96, N.y) : 0.0;
   float nearK = 1.0 - smoothstep(220.0, 1300.0, dist);
   // natural variation between the 10 m satellite pixel and the centimetre materials
   float midK = 1.0 - smoothstep(1800.0, 7000.0, dist);
   if (midK > 0.0) {
     float v1 = texture(uNoise, p * (47.0 / 8192.0)).g, v2 = texture(uNoise, p * (200.0 / 8192.0)).r, v3 = 0.5, v4 = 0.5;
     if (dist < 2200.0) { v3 = texture(uNoise, p.yx * (745.0 / 8192.0)).b; v4 = texture(uNoise, p * (97.0 / 8192.0)).b; }
-    float rough = cls == 15 ? 0.25 : cls == 9 ? 1.5 : cls == 5 ? 0.55 : cls == 6 || cls == 12 ? 0.5 : 1.0;
+    float rough = cls == 15 ? 0.25 : cls == 9 ? 1.5 : cls == 5 ? 0.55 : cls == 6 || cls == 12 ? 0.5 - 0.3 * paving : 1.0;
     float v = (v1 - 0.5) * 0.30 + (v2 - 0.5) * 0.42 + ((v3 - 0.5) * 0.45 + (v4 - 0.5) * 0.30) * (1.0 - smoothstep(400.0, 2200.0, dist));
     albedo *= max(0.35, 1.0 + midK * rough * v);
     // tufts lean to yellow, hollows to blue-green
@@ -74,13 +76,15 @@ vec3 shadeGround(vec3 macro, vec3 N, vec3 V, float dist, float svf, float shadow
   }
   if (hasDet && cls == 6) {
     // Between houses a 10 m pixel is mostly roof. Where the roofs are drawn, show paving and yards instead.
-    float l = dot(macro, vec3(0.3, 0.6, 0.1)), y = texture(uNoise, p * (160.0 / 8192.0)).r;
-    vec3 yard = mix(vec3(0.165, 0.158, 0.145), mix(vec3(0.21, 0.185, 0.145), vec3(0.085, 0.105, 0.045), smoothstep(0.46, 0.6, y)), smoothstep(0.42, 0.58, texture(uNoise, p.yx * (71.0 / 8192.0)).g));
-    float k = 0.72 * (1.0 - smoothstep(uBuildFar * 0.35, uBuildFar * 0.9, dist)) * smoothstep(-0.02, 0.05, macro.r - macro.g * 0.95);
+    // Tiles, concrete and asphalt reflect far more blue than dry grass and soil, so the pixel tells streets of shops from gardens.
+    float l = dot(macro, vec3(0.3, 0.6, 0.1)), y = texture(uNoise, p * (160.0 / 8192.0)).r, slabs = texture(uNoise, p * (43.0 / 8192.0)).b;
+    vec3 stone = mix(vec3(0.165, 0.158, 0.145), vec3(0.150, 0.150, 0.147) * mix(0.82, 1.22, smoothstep(0.40, 0.60, slabs)), paving);
+    vec3 yard = mix(stone, mix(vec3(0.21, 0.185, 0.145), vec3(0.085, 0.105, 0.045), smoothstep(0.46, 0.6, y)), smoothstep(0.42, 0.58, texture(uNoise, p.yx * (71.0 / 8192.0)).g - 0.19 * paving));
+    float k = mix(0.72, 0.86, paving) * (1.0 - smoothstep(uBuildFar * 0.35, uBuildFar * 0.9, dist)) * smoothstep(-0.02, 0.05, macro.r - macro.g * 0.95);
     albedo = mix(albedo, yard * clamp(l / 0.15, 0.6, 1.4), k);
   }
   if (nearK > 0.0) {
-    int m = hasDet ? classMaterial(cls) : M_GRASS;
+    int m = hasDet ? paving > 0.5 ? M_ASPHALT : classMaterial(cls) : M_GRASS;
     float steep = smoothstep(0.62, 1.0, length(N.xz) / max(N.y, 0.05));
     vec3 r, nh; material(m, p, dist, r, nh);
     if (steep > 0.01) { vec3 r2, n2; vec3 w = abs(N); vec2 q = w.x > w.z ? vWorld.zy : vWorld.xy; material(M_CLIFF, q, dist, r2, n2); r = mix(r, r2, steep); nh = mix(nh, n2, steep); }
@@ -104,7 +108,7 @@ vec3 shadeGround(vec3 macro, vec3 N, vec3 V, float dist, float svf, float shadow
   float relK = hasDet ? 1.0 - smoothstep(700.0, 2600.0, dist) : 0.0;
   if (relK > 0.0) {
     vec2 toSun = uSunDir.xz / max(length(uSunDir.xz), 1e-3), r = relief(p, reliefAmp(cls), toSun, dist);
-    sunSlope = r.y * relK; float hk = clamp(r.x, 0.0, 1.0);
+    relK *= 1.0 - 0.8 * paving; sunSlope = r.y * relK; float hk = clamp(r.x, 0.0, 1.0);
     albedo *= mix(1.0, mix(0.62, 1.30, hk), relK * (cls == 5 || cls == 6 ? 0.5 : 1.0)); ao *= mix(1.0, mix(0.6, 1.0, hk), relK);
     albedo *= mix(vec3(1.0), mix(vec3(1.06, 0.98, 0.94), vec3(0.98, 1.02, 0.92), hk), relK * green);
   }

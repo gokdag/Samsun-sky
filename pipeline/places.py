@@ -11,7 +11,7 @@ from PIL import Image
 from scipy import ndimage as ndi
 from shapely.geometry import LineString, Point
 from shapely.ops import linemerge, unary_union
-import config as C, grid as G, imagery as I, tiles as T
+import config as C, grid as G, imagery as I, own, tiles as T
 
 T0 = time.time()
 DISTRICTS = ["19 Mayıs", "Alaçam", "Asarcık", "Atakum", "Ayvacık", "Bafra", "Canik", "Çarşamba", "Havza", "İlkadım", "Kavak", "Ladik", "Salıpazarı", "Tekkeköy", "Terme", "Vezirköprü", "Yakakent"]
@@ -43,7 +43,7 @@ def main():
 
     def add(name, kind, e, n, rank, **k):
         name = FIX.get(name, name)
-        if name in SKIP:
+        if name in SKIP or kind != "landmark" and name in famous:
             return
         key = (name, kind, round(e / 400), round(n / 400))
         if not name or key in seen or not near.contains(Point(e, n)):
@@ -51,6 +51,9 @@ def main():
         seen.add(key); x, z = world(e, n)
         out.append(dict(n=name, k=kind, x=x, z=z, y=round(elev(e, n), 1), r=rank, **k))
 
+    famous = {q[0] for q in own.NAMED}
+    for name, x, z, h, r in own.NAMED:
+        add(name, "landmark", x + C.ORIGIN_E, C.ORIGIN_N - z, r, h=h)
     for _, t, (lo, la) in d["points"]:
         e, n = G.to_tm.transform(lo, la)
         p = t.get("place")

@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")/.."
 py() { nice .venv/bin/python -I -W ignore "pipeline/$1.py" "${@:2}"; }
 from=${1:-osm}
-stages=(osm "dem build" "imagery mosaic" hydro "dem finish" "imagery finish" "imagery pyramid" buildings detail places pack)
+stages=(osm "dem build" "imagery mosaic" hydro "dem finish" "imagery finish" "imagery pyramid" structures buildings mesh decks airport landmarks models detail places pack)
 on=0
 for s in $stages; do
   [[ "$s" == "$from" ]] && on=1

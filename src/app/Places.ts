@@ -1,6 +1,6 @@
 import { curvatureDrop } from '../core/geo.ts';
 
-export type Kind = 'place' | 'peak' | 'water' | 'dam' | 'nature' | 'airport' | 'sight' | 'river';
+export type Kind = 'place' | 'peak' | 'water' | 'dam' | 'nature' | 'airport' | 'sight' | 'landmark' | 'river';
 export interface Place {
   n: string;
   k: Kind;
@@ -12,6 +12,8 @@ export interface Place {
   r: number;
   ele?: number;
   km2?: number;
+  /** Height of a landmark above the ground, metres. */
+  h?: number;
 }
 export interface River {
   n: string;

@@ -3,20 +3,37 @@ import { keyOf, type TileStore } from '../data/TileStore.ts';
 import { CANOPY_CELLS } from '../data/trees.ts';
 import type { Buildings } from '../world/Buildings.ts';
 import type { HeightField } from '../world/HeightField.ts';
-import type { Box, FlightEnv } from './Flight.ts';
+import type { Solids } from '../world/Solids.ts';
+import type { Box, FlightEnv, Opening } from './Flight.ts';
 
 /** The streamed world as the flight model sees it. */
 export class WorldEnv implements FlightEnv {
   readonly bounds: FlightEnv['bounds'];
-  constructor(private readonly store: TileStore, private readonly heights: HeightField, private readonly buildings: Buildings) {
+  constructor(private readonly store: TileStore, private readonly heights: HeightField, private readonly buildings: Buildings, private readonly solids: Solids) {
     const l = store.manifest.levels['7'];
     const s = ROOT_SIZE / 128;
     this.bounds = { x0: ROOT_X + l.x0 * s, z0: ROOT_Z + l.y0 * s, x1: ROOT_X + (l.x0 + l.w) * s, z1: ROOT_Z + (l.y0 + l.h) * s };
   }
 
-  ground(x: number, z: number): number {
-    return Math.max(0, this.heights.height(x, z));
+  ground(x: number, z: number, y = Infinity): number {
+    const g = Math.max(0, this.heights.height(x, z));
+    return this.solids.shape(x, y, z, g).floor;
   }
+
+  ceiling(x: number, z: number, y: number): number {
+    return this.solids.shape(x, y, z, Math.max(0, this.heights.height(x, z))).ceiling;
+  }
+
+  inside(x: number, z: number, y: number): number {
+    const p = this.solids.shape(x, y, z, Math.max(0, this.heights.height(x, z)));
+    return p.tunnel ? 2 : p.inside ? 1 : 0;
+  }
+
+  opening(x: number, y: number, z: number, dx: number, dz: number, low: number, high: number, reach: number, held?: number, slack?: number): Opening | null {
+    return this.solids.opening(x, y, z, dx, dz, low, high, reach, this.floor, held, slack);
+  }
+
+  private readonly floor = (x: number, z: number) => this.ground(x, z);
 
   canopy(x: number, z: number): number {
     const s = ROOT_SIZE / 512;
@@ -31,6 +48,7 @@ export class WorldEnv implements FlightEnv {
   }
 
   boxes(x: number, z: number, radius: number, out: Box[]): void {
+    this.solids.boxes(x, z, radius, out);
     const b = this.buildings.boxesAt(x, z);
     if (!b) return;
     const lx = x - b.x;

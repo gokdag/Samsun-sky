@@ -39,7 +39,13 @@ The camera sits at the origin of render space and the world moves around it. Pos
 | hydro | `hydro.py` | where the water is, what kind it is, how high it stands; heights levelled accordingly |
 | dem finish | `dem.py` | height pyramid and sky view |
 | imagery finish, pyramid | `imagery.py` | check for leftover slope shading, sharpening, water colour, colour pyramid |
+| structures | `structures.py` | level of every bridge, ramp and tunnel, solved from the network of roads and railways |
 | buildings | `buildings.py` | footprints, estimated heights, roof colours |
+| mesh | `mesh.py` | self-check of the shapes that the next four stages are made of |
+| decks | `decks.py` | decks, piers, embankments, walls, cuttings and tunnel tubes |
+| airport | `airport.py`, `airfields.py`, `craft.py` | Samsun-Çarşamba airport and the airfield of Samsun |
+| landmarks | `landmarks.py`, `sites.py`, `parts.py` | the landmarks, modelled one by one; `own.py` lists the outlines they stand on |
+| models | `models.py`, `movers.py` | all of these cut into tiles, the lights, and the models of what moves |
 | detail | `detail.py` | 2.5 m canopy, shoreline, roads, land cover |
 | places | `places.py` | names, district borders, overview map |
 | pack | `pack.py` | tiles and `manifest.json` |
@@ -72,22 +78,35 @@ One `.skt` file per tile holds all layers of that place (`src/data/tileformat.ts
 
 Distances instead of masks keep shorelines and roads sharp when magnified: a 2.5 m raster of distances still draws a clean edge from a few metres above it.
 
+### Structures
+
+What people built in a shape of its own is not in the landscape tiles. Bridges, tunnels, the airport and the landmarks are triangle meshes in tiles of 2.56 km (`public/data/s`, `mesh.py`, `structure.worker.ts`). A tile also holds the solids that the flight model touches, the ways that lead under or through something, and the pieces of ground that are cut open. In all there are 1.4 million triangles in 21.5 MB.
+
+- **Levels of roads are solved, not measured.** The map says where a road is a bridge and what crosses what, but not how high. `structures.py` cuts all roads within reach of a bridge or tunnel into 67,000 stations and finds all their levels at once: each road follows the ground as smoothly as it can, no road is steeper than its class allows, and where two cross there is room for the traffic below (5.1 m above main roads, 6.2 m above railways) plus the depth of the deck. Of these conditions 17 cannot be met without breaking others, the worst by 3 m.
+- **Ramps** stand on embankments where there is room for a slope of grass, and between walls where houses or other roads are in the way. Carriageways that the map draws closer than they are wide share the space.
+- **The ground opens without holes in the terrain.** The inside of a tunnel or a cutting is drawn first. Then invisible triangles at the height of the terrain claim the depth of the opening, so that the terrain drawn after them does not cover it. That way the terrain itself stays one draw call without exceptions. Above a tunnel mouth they end where the ground rises over the roof of the tube, and the road painted on the ground ends there as well.
+- **The airport** is laid out in the frame of its runway from the published dimensions. Its plane is worked into the height pyramid, because the terrain model waves by 0.3 m there.
+- **Landmarks** are functions in a local frame. Each says where its measures come from and what is assumed. Windows, cornices, arches and leaded domes are geometry; stone, tiles and planks are drawn by the shader.
+
 ## Streaming (`src/data/`)
 
 `Quadtree.ts` walks the tile tree every frame and asks `TileStore.ts` for what the view needs. Priority is distance in units of tile size. Tiles behind the rider load too, but last.
 
-Up to six workers fetch and decode. The main thread only uploads, within a time budget per frame. Each layer lives in one GPU texture array of fixed size; the least recently used tile makes room. When the view wants more than fits, an admission limit rejects the least important requests instead of thrashing.
+Up to six workers fetch and decode. The main thread only uploads, within a time budget per frame. Each layer lives in one GPU texture array of fixed size; the least recently used tile makes room. When the view wants more than fits, an admission limit rejects the least important requests instead of thrashing. The limit leaves room for tiles that the view does not ask for but that must not be given up, such as coarse ones from places visited earlier.
 
 Missing tiles never leave holes: a patch shows the best ancestor that is present and refines when its own data arrives.
 
 ## Landscape (`src/world/`)
 
 - **Terrain** is one instanced draw call. Patches of 16 × 16 cells are chosen by continuous distance-dependent level of detail (CDLOD, Strugar 2010) and morph between levels, so nothing pops. Heights are interpolated bicubically on the GPU and, with the same weights, on the CPU.
-- **Ground** close to the rider mixes ten photographic materials (Poly Haven) by land cover. Their mean colour is divided out, so the hue always comes from the satellite.
+- **Ground** close to the rider mixes ten photographic materials (Poly Haven) by land cover. Their mean colour is divided out, so the hue always comes from the satellite. In towns, where a pixel of 10 m shows mostly roofs, its share of blue decides between paving and yards: tiles and concrete reflect far more blue than soil and dry grass.
 - **Water** reflects sky and sun over wind waves whose size depends on the kind of water and the distance to the shore. Its body colour comes from the image. Surf breaks on natural shores only, not along quays and breakwaters.
 - **Trees** stand where the canopy height map has a crown top, at the measured height. Dense stands between resolved crowns are filled at the measured height of the canopy. Where a level canopy shows no crown tops at all, positions are drawn by lot, because any fixed order would plant visible rows. Near trees are leaf-card meshes, far trees are view-dependent billboards baked from the same meshes.
 - **Buildings** are extruded from footprints in a worker, with roofs, floors and windows drawn by the shader. Minarets and domes mark buildings tagged as mosques. After sunset some windows light up; which ones is invented.
 - **Undergrowth** (reeds, grass, herbs) grows within 210 m of the rider (default quality) according to land cover.
+- **Structures** (`Structures.ts`) share one shader with 24 materials, from asphalt with lane markings to thatch. Railings and fences are thinner than a pixel most of the time, so they are blended over the finished picture instead of flickering. Inside a tunnel the light of the sky fades with the distance from the mouth, the lamps take over, and the eye takes a moment to adapt.
+- **Lights** (`Lamps.ts`): runway and approach lights with their real colours and directions, obstacle lights, and lighthouses that flash in their real rhythm.
+- **What moves** (`Movers.ts`): flags and windsocks hang or fly according to the wind at their height, wind turbines turn with it, the cable car runs. The birds, water buffaloes and horses of the delta are copies of a few models whose movement is calculated in the shader.
 
 ## Light (`src/sky/`)
 
@@ -133,7 +152,8 @@ The app asks when it starts and then every 15 to 18 minutes while the page is vi
 | Banking | steering commands a bank like a damped pendulum; the bank bends the path (`yaw rate = g·tan(bank)/v`, with extra agility at high speed) |
 | Momentum | the velocity vector follows the nose with a lag of 0.2–0.45 s, so the broom slides a little in turns |
 | Terrain awareness | the path is sampled up to 5.2 s ahead over ground, crowns and roofs; the nose lifts in time. It can be switched off |
-| Contact | ground, water, roofs and walls cannot be crossed at any speed, with or without the assist |
+| Contact | ground, water, roofs, decks, piers and walls cannot be crossed at any speed, with or without the assist |
+| Openings | a bridge or tunnel mouth ahead counts as a way through if the rider can still reach it: the assist then keeps the path below its upper edge instead of lifting the rider over it |
 
 `Rig.ts` is the rider's head: critically damped springs, a lean into turns, slight sway, and no shake. The cinematic camera is the same rig with a longer lens and a heavier head. `Controls.ts` merges keyboard, mouse, gamepad and touch into one input.
 
@@ -177,24 +197,25 @@ The demo film is rendered by the running app, picture by picture, with a fixed t
 
 | Command | What it covers |
 |---|---|
-| `npm run test:unit` | flight model, coordinates, camera, route, place search, tree placement, frame pacing, resolution control, weather, light under clouds, Yelkovan |
-| `npm run test:geo` | the shipped tiles: peaks, reservoirs, rivers, deltas, coast, districts, tour clearance |
-| `npm run test:e2e` | the app in Chrome: start at any hour, keyboard, mouse, gamepad and touch, terrain and wall contact, menus, streaming, light, skylines, recovery from a lost graphics context, live weather, the greeting |
-| `node tools/webkit.mjs` | the running app in Safari's engine, on a Mac: controls with real mouse and key events, sound, tour, top speed, overload, the greeting, seven kinds of weather. With `live` it asks the real services once |
+| `npm run test:unit` | flight model, coordinates, camera, route, place search, tree placement, tile store, frame pacing, resolution control, weather, light under clouds, structure tiles and their materials, Yelkovan |
+| `npm run test:geo` | the shipped tiles: peaks, reservoirs, rivers, deltas, coast, districts, tour clearance; flights through ten tunnel tubes, below, above and onto big bridges; every structure tile |
+| `npm run test:e2e` | the app in Chrome: start at any hour, keyboard, mouse, gamepad and touch, terrain and wall contact, menus, streaming, light, skylines, landmarks, the way into a tunnel, recovery from a lost graphics context, live weather, the greeting |
+| `node tools/webkit.mjs` | the running app in Safari's engine, on a Mac: controls with real mouse and key events, sound, tour, top speed, all take-off places at bridges and landmarks, overload, the greeting, seven kinds of weather. With `live` it asks the real services once |
 
-`tests/world.ts` reads the packed tiles with the app's own decoder. No test of the landscape uses mock geography. The weather tests replay a recorded moment, 16 December 2026 at 12:00 UTC, with rain on the coast, snow in the mountains and an open sky behind them. The tests for tree placement, frame pacing, resolution control and Yelkovan use small synthetic inputs. For Yelkovan, simulated riders with a slow, unsteady hand fly the whole chase: those who only push harder must lose, those who cut the corners must win in about half a minute, and a beginner who keeps at it must win as well. In the browser tests, any error in the console fails the test, including draw calls that the graphics driver refuses.
+`tests/world.ts` reads the packed tiles with the app's own decoder. No test of the landscape uses mock geography. The weather tests replay a recorded moment, 16 December 2026 at 12:00 UTC, with rain on the coast, snow in the mountains and an open sky behind them. The tests for tree placement, the tile store, frame pacing, resolution control and Yelkovan use small synthetic inputs. For Yelkovan, simulated riders with a slow, unsteady hand fly the whole chase: those who only push harder must lose, those who cut the corners must win in about half a minute, and a beginner who keeps at it must win as well. In the browser tests, any error in the console fails the test, including draw calls that the graphics driver refuses.
 
 The measuring tools in `tools/` are described in [PERFORMANCE.md](PERFORMANCE.md).
 
 ## Why not a ready-made globe
 
-Cesium, Mapbox and Google's 3D tiles would have been quicker to start with, but they need keys or accounts, forbid local caching, or arrive with baked-in light. A province is small enough to ship as 600 MB of static files. Owning the whole chain gives one height source for picture and physics, relightable colour, trees at measured positions, and a build that keeps working offline, apart from the live weather.
+Cesium, Mapbox and Google's 3D tiles would have been quicker to start with, but they need keys or accounts, forbid local caching, or arrive with baked-in light. A province is small enough to ship as 635 MB of static files. Owning the whole chain gives one height source for picture and physics, relightable colour, trees at measured positions, and a build that keeps working offline, apart from the live weather.
 
 ## Known limits
 
 - Elevation posts are 20 m apart and the source model is about 30 m. Cliffs such as the Şahinkaya Canyon are softer than in reality, and rock structure below that size is generic.
 - Satellite colour is 10 m. Below that, texture comes from generic materials.
 - Building heights are estimates for all but a few hundred buildings.
+- Heights of bridges and tunnels are calculated, widths mostly typical for the class of road ([details](GEO_ACCURACY.md#bridges-tunnels-and-landmarks)). Nobody drives on the roads, and no aeroplane or ship moves.
 - Away from the airports the live weather is mostly calculated, and a shower can be missed or invented ([figures](DATA_SOURCES.md#live-weather)). Shapes of clouds, their thickness and flashes of lightning are never measured.
 - Season and sun stay those of 28 July, whatever the weather. The wind does not push the broom.
 - Beyond a margin of a few kilometres around the province the land continues at coarser resolution, without trees, roads or houses.

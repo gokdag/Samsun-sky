@@ -28,6 +28,7 @@ uniform mat4 viewMatrix, projectionMatrix;
 uniform vec3 uCam;                // camera world position, y = altitude
 uniform vec2 uCamMod;             // camera xz modulo 8192 m, reduced in double precision on the CPU
 uniform float uCurv;              // 1 / (2 * refracted Earth radius)
+uniform float uSkirt;             // 0 for someone below the ground, who would see the skirts from behind
 uniform sampler2DArray uDetail;
 out vec3 vRel;                    // camera-relative position, curvature applied
 out vec3 vWorld;                  // xz: world modulo 8192 m, y: elevation
@@ -84,7 +85,7 @@ void main() {
   vWorld = vec3(uCamMod.x + xz.x, h, uCamMod.y + xz.y);
   vUvH = uv; vUvC = iCol.xy + q * iCol.z; vUvD = iDet.xy + q * iDet.z;
   vLayer = vec4(iHgt.w, iCol.w, iDet.w, iNode.w); vTexel = iAux.w; vUvPerM = iCol.z / iNode.z;
-  vec3 p = vRel; p.y -= position.z * (4.0 + iNode.z * 0.035);
+  vec3 p = vRel; p.y -= position.z * (4.0 + iNode.z * 0.035) * uSkirt;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }
 `;

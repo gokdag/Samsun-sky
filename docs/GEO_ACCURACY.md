@@ -1,6 +1,6 @@
 # Geographic accuracy
 
-Checked on 22 December 2026 against the tiles the app actually loads, not against the source files. `pipeline/validate.py` writes the figures to [validation.json](validation.json), `tools/skyline.mjs` writes [skyline.json](skyline.json), and `npm run test:geo` fails if they leave their limits.
+Checked on 23 December 2026 against the tiles the app actually loads, not against the source files. `pipeline/validate.py` writes the figures to [validation.json](validation.json), `tools/skyline.mjs` writes [skyline.json](skyline.json), and `npm run test:geo` fails if they leave their limits.
 
 ## In short
 
@@ -14,6 +14,8 @@ Checked on 22 December 2026 against the tiles the app actually loads, not agains
 | Position of the satellite image | about 11 m off, one pixel | JRC record |
 | Mountain skylines | 0.03–0.07° typical error, about one or two pixels | Copernicus DEM |
 | Coverage | all 9,632 km² of the province, terrain and colour | official area about 9,725 km² |
+| Three road tunnels at Havza | mapped tubes 2 to 7 % shorter than published | Wikipedia |
+| Heights of bridges | calculated, nothing found to check them against | |
 
 The shape of the land, the coast, the water and the position of roads, trees and buildings are real. What stands on the land is partly typical rather than measured. The section [What is not real](#what-is-not-real) lists it.
 
@@ -89,14 +91,64 @@ The reported levels are from the state water authority DSİ, quoted by [Türkiye
 - None of the 121 lakes above 1 ha stands more than 2 m above its banks.
 - **19 Mayıs reservoir**: 156.8 m is an estimate. The valley holds 48 million m³ up to that level, while the published storage is [43.4 million m³](https://www.sondakika.com/guncel/haber-dev-projede-sona-gelindi-11915715/). If that is the total, the true level is about 3 m lower.
 
+## Bridges, tunnels and landmarks
+
+### Roads and railways
+
+All 1,290 pieces of bridge (63 km) and 87 pieces of tunnel (12 km) that OpenStreetMap has in and around the province stand where it has them.
+
+| Tunnel on the D.795, both tubes | Published | App |
+|---|---|---|
+| [Havza](https://en.wikipedia.org/wiki/Havza_Tunnel) | 923 and 845 m | 892 and 827 m |
+| [Şehzadeler](https://en.wikipedia.org/wiki/%C5%9Eehzadeler_Tunnel) | 392 and 392 m | 377 and 377 m |
+| [19 Mayıs](https://en.wikipedia.org/wiki/19_May%C4%B1s_Tunnel) | 280 and 260 m | 269 and 243 m |
+
+- **Heights are calculated** from what a road has to clear and how steep it may be ([method](ARCHITECTURE.md#structures)). No published height of a viaduct in the province was found, so the result could not be checked. A real bridge may be higher than it has to be.
+- **Widths** come from the map where it gives a width or the number of lanes, otherwise they are typical for the class of road.
+- **Form**: girder bridges of concrete, tunnels with a round lining and a plain portal. Spans, piers and details are typical, not those of the single bridge. The two historic bridges in the table below are the exception.
+- Where a modelled road ends and the one drawn on the ground goes on, their levels differ by more than 0.4 m at 206 places, at most by 1.9 m. On 40 of 8,296 pieces of road, a wall or the edge of another road still reaches into the carriageway.
+
+### Airport
+
+Samsun-Çarşamba Airport follows the [Turkish AIP](https://www.dhmi.gov.tr/AIPDocuments/LT_AD_2_LTFH_en.pdf) of 2026: runway 3,000 × 45 m of concrete, thresholds with their heights, taxiways, ten stands, lights and windsocks. The outlines of apron and buildings are from OpenStreetMap. Which slabs are new and where tyres have darkened the runway is read from the satellite image, and the runway markings were compared with it. Terminal and tower are modelled after photographs of 2013. Their land side, later changes, the three parked aeroplanes and the cars are assumed.
+
+### Landmarks
+
+| | Published or mapped | Measured in photographs | Assumed |
+|---|---|---|---|
+| Flag pole of Kavak | height 116 m, flag 57 × 35 m, place | | thickness, base |
+| Bandırma (replica) | 47.7 × 6.8 m; at İstiklal Meydanı since 12 July 2026 | all above the hull (2008, 2012) | the square around it looks as in the satellite image |
+| Büyük Cami | plan, dome of 15.90 m, two minarets of about 35 m | heights of the walls, ± 1 m | |
+| Onur Anıtı | rider 4.75 m, pedestal 4.10 m | pose, pedestal | |
+| Amazon monument | outlines, lions 10 m high | figure and pedestal, 12.5 m in all | pose and colour of the lions |
+| 19 Mayıs Stadium | outlines of wall, roof and pitch | heights, from one picture of 2019 | stands inside; height and walls of the hall next door |
+| Sheraton | 115 m, 28 floors, outline | front | |
+| Clock towers | Samsun 16.5 m | their parts; Vezirköprü about 21 m | |
+| Göğceli mosque | 17.4 × 21.6 m, log walls on stones | roof, porch | |
+| Çetinkaya Bridge, Bafra | seven arches of 35 m, 6.80 m apart, nine hangers each | | rise of the arches (7 m); which of the two mapped bridges is the old one |
+| Old bridge of Çarşamba | ten spans, roadway 4.80 m, pavements 1.15 m | | depth of the beams, railing, lamps |
+| Bird sanctuary | outlines of tower, hide, houses and boardwalks | | heights (13 and 8 m) and looks of the towers |
+| Tütün İskelesi | outline; Atatürk and 18 companions as figures | | height of the deck, railing, places of the figures |
+| Amisos cable car | 320 m long, 62 m of rise, six cabins | | stations, height of the ropes, colours |
+| Lighthouses and harbour lights | place, colour, height, rhythm | | shape of the towers |
+| 58 wind turbines | place | | hub 80 m and rotor 117 m for all of them |
+
+- The light of Cape Civa stands 50 m from its listed position, which lies in the water today.
+- A third observation tower, 12 m high, opened in the bird sanctuary in October 2026. Its place has not been published, so it is missing.
+- The sources disagree on the type and number of the wind turbines at Kayadüzü.
+- Storks, herons, purple swamphens, ducks, Dalmatian pelicans, water buffaloes and horses live in the delta. Their numbers and places in the app are invented. For the pelicans no recent source could be read, so it is not certain that they still come every year.
+
+The sources are listed in [DATA_SOURCES.md](DATA_SOURCES.md#sources-for-the-models).
+
 ## Areas looked at one by one
 
-Each was flown through or photographed in the app and looked over for mistakes: Samsun city and harbour, Kızılırmak Delta, Bafra Plain, Nebiyan Dağı, Altınkaya reservoir with Şahinkaya Canyon, Kunduz Dağı and Vezirköprü, Lake Ladik and Akdağ, the Suat Uğurlu and Hasan Uğurlu reservoirs in the Canik Mountains, Yeşilırmak Delta with Cape Civa, and the Terme coast with Lake Simenit. The automated tests check at each take-off place that the named landmark is in view.
+Each was flown through or photographed in the app and looked over for mistakes: Samsun city and harbour, Kızılırmak Delta, Bafra Plain, Nebiyan Dağı, Altınkaya reservoir with Şahinkaya Canyon, Kunduz Dağı and Vezirköprü, Lake Ladik and Akdağ, the Suat Uğurlu and Hasan Uğurlu reservoirs in the Canik Mountains, Yeşilırmak Delta with Cape Civa, the Terme coast with Lake Simenit, and each of the landmarks above from several sides. The automated tests check at each take-off place that the named landmark is in view.
 
 There was no visit on the ground and no comparison with surveyed points.
 
 ## Known errors
 
+- **Houses are missing in the old market of Samsun**, west and south of Büyük Cami. The satellite image shows roofs on almost every block there, but the open footprints cover only 10 % of the ground within 300 m of the mosque. In the centres of Çarşamba and Vezirköprü it is 19 and 22 %. The app invents no houses and shows paved ground instead. The [GlobalBuildingAtlas](https://github.com/zhu-xlab/GlobalBuildingAtlas) may know more of them, but what it adds to OpenStreetMap and Microsoft is licensed for non-commercial use only (CC BY-NC 4.0), which cannot be merged with OpenStreetMap data (ODbL).
 - **Balık Gölü and Cernek Gölü** are spelled “Balıklı Göl” and “Gernek Gölü” in OpenStreetMap. The app uses the spelling of the [Ramsar information sheet](https://rsisd10.unepgrid.ch/RISapp/files/RISrep/TR942RIS.pdf) and the [UNESCO tentative list](https://whc.unesco.org/en/tentativelists/6125).
 - **Karaboğaz Gölü** has no name in OpenStreetMap. The name was assigned from descriptions of its position.
 - The lagoon at 41.705° N 36.02° E is left without a name. It is probably Liman Gölü, but no source confirmed it.
@@ -109,10 +161,10 @@ There was no visit on the ground and no comparison with surveyed points.
 
 These things look plausible but are not measurements of the real place:
 
-- **Buildings**: footprints are real, heights are estimates (typical error 5 m against 564 tagged buildings, and only weakly related to the true height). Façades, roof shapes and the design of mosques are generic. Which windows are lit after sunset is invented, and there are no street lights.
+- **Buildings**: footprints are real, heights are estimates (typical error 5 m against 563 tagged buildings, and only weakly related to the true height). Façades, roof shapes and the design of mosques are generic, apart from the landmarks above. Which windows are lit after sunset is invented. Street lights stand only on modelled bridges and their ramps.
 - **Trees**: positions, heights and the split into broadleaf and conifer come from data. Species and shapes are generic. In closed forest, trees are filled in between the crowns that could be told apart. Where the canopy map shows no single crowns, the positions are drawn by lot.
-- **Ground near the rider**: grass, soil, rock texture, reeds and paving are typical for the mapped land cover. The satellite picture has 10 m pixels.
+- **Ground near the rider**: grass, soil, rock texture, reeds and paving are typical for the mapped land cover. In towns the colour of the satellite image decides whether the ground between the houses is paved or a yard. The satellite picture has 10 m pixels.
 - **Three dams** younger than the elevation data (19 Mayıs, Fındıcak, and one west of Ladik) have a typical cross-section at the mapped place. Quays are 2.2 m high and breakwaters 1.5 m.
-- **Harbours** have no cranes, containers or ships.
+- **Harbours** have no cranes, containers or ships, and the roads have no traffic.
 - **Weather**: clouds, wind, waves and surf are typical for July. The position of the sun is exact for the date and time.
 - **Colours** are those of one morning in July 2026. The red, green and blue bands of the satellite are only an approximation of what the eye sees.

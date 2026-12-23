@@ -5,6 +5,16 @@ const [runs = '3', query = ''] = process.argv.slice(2);
 const rows = [];
 for (let i = 0; i < Number(runs); i++) {
   const { browser, page, errors } = await launch({ width: 1600, height: 900 });
+  // by folder: t landscape, b buildings, s structures, tex ground textures. Counted here, because the page does not see what its workers load
+  const load = {};
+  page.on('response', (r) => {
+    const { pathname } = new URL(r.url());
+    if (!pathname.includes('/data/') || !r.ok()) return;
+    const folder = pathname.match(/\/data\/(\w+)\//)?.[1] ?? 'other';
+    const l = (load[folder] ??= { files: 0, MB: 0 });
+    l.files++;
+    l.MB += Number(r.headers()['content-length'] ?? 0) / 1e6;
+  });
   await page.addInitScript(() => {
     const m = (globalThis.__marks = {});
     const tick = () => {
@@ -20,12 +30,12 @@ for (let i = 0; i < Number(runs); i++) {
   });
   await page.goto(`${URL_BASE}?live=0&${query}`);
   await page.waitForFunction(() => globalThis.__marks?.ready, null, { timeout: 60000 });
-  rows.push(await page.evaluate(() => {
+  const row = await page.evaluate(() => {
     const m = globalThis.__marks;
-    const r = performance.getEntriesByType('resource');
-    const own = r.filter((e) => e.name.includes('/data/'));
-    return { app_s: +(m.app / 1000).toFixed(2), ready_s: +(m.ready / 1000).toFixed(2), requests: own.length, MB: +(own.reduce((s, e) => s + e.encodedBodySize, 0) / 1e6).toFixed(1), tiles: globalThis.__sky.engine.store.tiles.size, layers: globalThis.__sky.engine.store.stats };
-  }));
+    return { app_s: +(m.app / 1000).toFixed(2), ready_s: +(m.ready / 1000).toFixed(2), tiles: globalThis.__sky.engine.store.tiles.size, layers: globalThis.__sky.engine.store.stats };
+  });
+  const total = Object.values(load).reduce((s, l) => s + l.MB, 0);
+  rows.push({ ...row, MB: +total.toFixed(1), load: Object.fromEntries(Object.entries(load).map(([k, l]) => [k, `${l.MB.toFixed(1)} MB in ${l.files}`])) });
   if (errors.length) console.log(errors.slice(0, 3));
   await browser.close();
 }

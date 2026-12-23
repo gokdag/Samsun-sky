@@ -8,8 +8,9 @@
  *  - thrust towards a chosen speed, limited acceleration, and speed traded for height;
  *  - coordinated turns: steering commands a bank, the bank bends the path (yaw rate = g tan(bank) / v);
  *  - momentum: the velocity vector follows the nose with a lag, so the broom slides a little in turns;
- *  - terrain awareness: the path ahead is sampled and the nose is lifted in time;
- *  - contact: ground, water, roofs and walls can never be crossed.
+ *  - terrain awareness: the path ahead is sampled and the nose is lifted in time, unless the rider
+ *    is heading for the room under a bridge or for the mouth of a tunnel;
+ *  - contact: ground, water, roofs, walls, the undersides of bridges and tunnel linings can never be crossed.
  */
 export const G = 9.81;
 const RAD = Math.PI / 180;
@@ -38,11 +39,28 @@ export interface Box {
   w: number;
   bottom: number;
   top: number;
+  /** Rise per metre along (ax, az); bottom and top hold at the centre. */
+  slope?: number;
+}
+
+/** A way through that the rider is heading for: the mouth of a tunnel, or the room under a bridge. */
+export interface Opening {
+  /** Metres along the heading. */
+  distance: number;
+  tunnel: boolean;
+  /** Height of its upper edge where the path enters it. */
+  top: number;
 }
 
 export interface FlightEnv {
-  /** Ground or water surface in metres above sea level. */
-  ground(x: number, z: number): number;
+  /** Ground or water surface in metres above sea level; for someone at height y it is the road when they are in a tunnel. */
+  ground(x: number, z: number, y?: number): number;
+  /** Lining of the tunnel around someone at height y, Infinity under the open sky. */
+  ceiling?(x: number, z: number, y: number): number;
+  /** 0 in the open, 1 in a cutting below the surface of the land, 2 in a tunnel. */
+  inside?(x: number, z: number, y: number): number;
+  /** First opening along the unit vector (dx, dz) that a path rising by low..high per metre leads into. The one with its edge at `held` may be missed by `slack` metres. */
+  opening?(x: number, y: number, z: number, dx: number, dz: number, low: number, high: number, reach: number, held?: number, slack?: number): Opening | null;
   /** Height of tree crowns above the ground, 0 in the open. */
   canopy(x: number, z: number): number;
   /** Buildings whose footprint may touch the circle. */
@@ -126,6 +144,14 @@ const approach = (from: number, to: number, tau: number, dt: number) => to + (fr
 /** Physics runs at a fixed rate so that behaviour does not depend on the display. */
 export const STEP = 1 / 120;
 const LOOK = [0.35, 0.7, 1.1, 1.6, 2.2, 3, 4, 5.2];
+/** Room kept between the rider's eye and anything above it. */
+const HEAD = 0.9;
+/** Distance the assist keeps below the upper edge of an opening. */
+const BELOW = 1.8;
+/** A rider who wants to climb more steeply than this does not want to pass below, radians. */
+const PULL_UP = 0.12;
+/** Least height under a bridge that the rider can pass. */
+export const ROOM = 3.4;
 
 export class Flight {
   readonly config: FlightConfig;
@@ -135,7 +161,13 @@ export class Flight {
   private acc = 0;
   private assistPitch = -Infinity;
   private touching = false;
+  /** Seconds since the last contact. */
+  private calm = 1;
   private readonly found: Box[] = [];
+  private way: Opening | null = null;
+  private steps = 0;
+  /** What surrounds the rider, see FlightEnv.inside. */
+  private inside = 0;
 
   constructor(readonly env: FlightEnv, config: Partial<FlightConfig> = {}) {
     this.config = { ...DEFAULT_FLIGHT, ...config };
@@ -150,6 +182,8 @@ export class Flight {
     this.prev = { ...this.state };
     this.acc = 0;
     this.touching = false;
+    this.way = null;
+    this.steps = 0;
     this.measure();
   }
 
@@ -180,7 +214,8 @@ export class Flight {
   private measure(): void {
     const s = this.state;
     this.info.speed = Math.hypot(s.vx, s.vy, s.vz);
-    this.info.ground = this.env.ground(s.x, s.z);
+    this.info.ground = this.env.ground(s.x, s.z, s.y);
+    this.inside = this.env.inside?.(s.x, s.z, s.y) ?? 0;
     this.info.agl = s.y - this.info.ground;
   }
 
@@ -202,12 +237,14 @@ export class Flight {
       steer = clamp(steer + clamp(dh * 2.6 - s.yawRate * 0.45, -1, 1), -1, 1);
       climbPitch ??= clamp(i.aim.pitch, -c.maxPitch, c.maxPitch);
     }
-    // hands off: settle into level flight
-    let pitchWant = climbPitch ?? approach(s.pitch, 0, 1.6, 0.35);
+    // hands off: settle into level flight, or follow the road in a tunnel
+    let pitchWant = climbPitch ?? approach(s.pitch, this.inside === 2 ? this.gradient() : 0, 1.6, 0.35);
 
     // --- terrain awareness --------------------------------------------------------------------------
-    this.lookAhead(v);
+    this.lookAhead(v, i.aim ? i.aim.heading : s.heading, pitchWant);
     this.info.assist = 0;
+    if (c.assist && this.way && this.inside !== 2 && pitchWant < PULL_UP) // down to the opening, if the broom is too high for it
+      pitchWant = Math.min(pitchWant, Math.atan2(this.way.top - BELOW - s.y, Math.max(this.way.distance - v * 0.3, 12)));
     if (c.assist && this.assistPitch > pitchWant) {
       this.info.assist = clamp((this.assistPitch - pitchWant) * 3, 0, 1);
       pitchWant = Math.min(this.assistPitch, 80 * RAD);
@@ -282,13 +319,36 @@ export class Flight {
     return clamp(((this.config.maxG - 1) * G * this.agility(v)) / Math.max(v, 9), 0.25, 1.5);
   }
 
+  /** Slope of the road in a tunnel, along the heading. */
+  private gradient(): number {
+    const s = this.state;
+    const dx = Math.sin(s.heading) * 5;
+    const dz = -Math.cos(s.heading) * 5;
+    const rise = (this.env.ground(s.x + dx, s.z + dz, s.y) - this.env.ground(s.x - dx, s.z - dz, s.y)) / 10;
+    return Math.abs(rise) < 0.2 ? Math.atan(rise) : 0;
+  }
+
   /** Steepest climb needed to clear what lies ahead on the current path. */
-  private lookAhead(v: number): void {
+  private lookAhead(v: number, toward: number, pitchWant: number): void {
     const s = this.state;
     const c = this.config;
     this.assistPitch = -Infinity;
-    if (!c.assist) return;
+    if (!c.assist || this.inside === 2) return;
     const hv = Math.hypot(s.vx, s.vz);
+    // The rider may be aiming at an opening. Then the assist does not lift the broom over the bridge or the hill.
+    if (this.steps++ % 4 === 0) {
+      const lim = 75 * RAD;
+      const low = Math.tan(clamp(Math.min(s.pitch, pitchWant), -lim, lim));
+      const high = Math.tan(clamp(s.pitch, -lim, lim));
+      // Once found it is kept until the rider pulls up, even if the assist has lifted the broom a little above the line.
+      const slack = this.way && pitchWant < PULL_UP ? clamp((this.way.distance / Math.max(hv, 1) - 0.4) * 2.5, 0, 2.5) : 0;
+      this.way = this.env.opening?.(s.x, s.y, s.z, Math.sin(toward), -Math.cos(toward), low, high, clamp(hv * LOOK[LOOK.length - 1], 30, 900), this.way?.top, slack) ?? null;
+    }
+    const way = this.way;
+    const left = way ? way.distance / Math.max(hv, 1) : Infinity;
+    // Never up to the edge of the bridge that the rider wants to pass below.
+    const room = way ? way.top - BELOW - s.y : Infinity;
+    const near = this.inside ? 0 : way ? clamp(way.tunnel ? (left - 3) / 2 : (left - 1.2) / 1.5, 0, 1) : 1;
     // Slow flight may go down into clearings; fast flight keeps a margin over crowns and roofs.
     const fast = clamp((v - 9) / 16, 0, 1);
     const here = this.env.ground(s.x, s.z);
@@ -297,28 +357,40 @@ export class Flight {
     const lose = (v / (this.pull(v) * 1.6 * 0.75)) * (1 - Math.cos(sink)) + v * Math.sin(sink) * 0.45;
     for (const t of LOOK) {
       const d = Math.max(hv * t, 2);
+      if (way?.tunnel && (d > way.distance - 4 || (near < 1 && t > 1.7))) break;
       // follow the turn, not just the tangent
       const h = s.heading + s.yawRate * t * 0.5;
       const k = hv > 1 ? 1 : 0;
       const x = s.x + Math.sin(h) * d * k;
       const z = s.z - Math.cos(h) * d * k;
       const g = this.env.ground(x, z);
-      const top = g + this.env.canopy(x, z) * fast + this.roof(x, z, g) * fast;
-      const need = lose + top + c.clearance + (c.assistHeight + v * 0.035) * fast * Math.min(1, 0.35 + t * 0.4) - s.y;
+      // on the way into an opening the walls beside it are no obstacles
+      const things = near < 1 && (way?.tunnel || this.inside) ? 0 : Math.max(this.env.canopy(x, z) * (near < 1 ? 0 : 1), this.roof(x, z, g, way ? Math.min(s.y, way.top - BELOW) : s.y + (s.vy / Math.max(hv, 1)) * d));
+      const top = g + things * fast;
+      // what rises behind a bridge can wait until it is passed
+      const later = way && !way.tunnel ? Math.max(0, d - way.distance - 20) * 0.45 : 0;
+      const least = lose + top + c.clearance - s.y - later;
+      const spare = Math.max(1.2, (c.assistHeight + v * 0.035) * near) * fast * Math.min(1, 0.35 + t * 0.4);
+      const need = Math.max(least, Math.min(least + spare, room));
       if (need > -40) this.assistPitch = Math.max(this.assistPitch, Math.atan2(need, d));
       if (hv <= 1) break;
     }
     if (s.y - here > 1200) this.assistPitch = Math.min(this.assistPitch, 0.2);
   }
 
-  private roof(x: number, z: number, ground: number): number {
+  /** Height of the tallest thing above the ground, leaving out bridges with room under them for a path at height y. */
+  private roof(x: number, z: number, ground: number, y: number): number {
     this.found.length = 0;
     this.env.boxes(x, z, 4, this.found);
     let top = 0;
     for (const b of this.found) {
       const p = (x - b.x) * b.ax + (z - b.z) * b.az;
       const q = -(x - b.x) * b.az + (z - b.z) * b.ax;
-      if (Math.abs(p) < b.u + 4 && Math.abs(q) < b.w + 4) top = Math.max(top, b.top - ground);
+      if (Math.abs(p) >= b.u + 4 || Math.abs(q) >= b.w + 4) continue;
+      const lift = (b.slope ?? 0) * clamp(p, -b.u, b.u);
+      const under = b.bottom + lift;
+      if (under - ground > ROOM && y < under - HEAD) continue;
+      top = Math.max(top, b.top + lift - ground);
     }
     return top;
   }
@@ -332,20 +404,29 @@ export class Flight {
     this.env.boxes(s.x, s.z, 2.5, this.found);
     const R = 1.4;
     for (const b of this.found) {
-      if (s.y > b.top + c.clearance || s.y < b.bottom - 1) continue;
       const p = (s.x - b.x) * b.ax + (s.z - b.z) * b.az;
+      const lift = (b.slope ?? 0) * clamp(p, -b.u, b.u);
+      const up = b.top + lift + c.clearance - s.y;
+      const down = s.y - (b.bottom + lift - HEAD);
+      if (up < 0 || down < 0) continue;
       const q = -(s.x - b.x) * b.az + (s.z - b.z) * b.ax;
       const du = b.u + R - Math.abs(p);
       const dw = b.w + R - Math.abs(q);
-      const dt_ = b.top + c.clearance - s.y;
       if (du <= 0 || dw <= 0) continue;
       let nx = 0;
       let ny = 0;
       let nz = 0;
       let d: number;
-      if (dt_ < du && dt_ < dw) (ny = 1), (d = dt_);
-      else if (du < dw) (nx = Math.sign(p) * b.ax), (nz = Math.sign(p) * b.az), (d = du);
-      else (nx = -Math.sign(q) * b.az), (nz = Math.sign(q) * b.ax), (d = dw);
+      const hv = Math.max(1, Math.hypot(s.vx, s.vz));
+      const mu = Math.abs(s.vx * b.ax + s.vz * b.az) / hv;
+      const mw = Math.abs(s.vz * b.ax - s.vx * b.az) / hv;
+      // Somebody whose eye is above a wall only brushes it, and somebody who clips a corner slides past it.
+      const over = up < c.clearance - 0.3;
+      const clip = du < dw ? dw < 0.9 && mu > 0.8 : du < 0.9 && mw > 0.8;
+      if (up <= down && (over || (up < du && up < dw))) (ny = 1), (d = over ? Math.min(up, dt * 20) : up);
+      else if (down < du && down < dw && s.y - down > this.env.ground(s.x, s.z, s.y - down) + c.clearance) (ny = -1), (d = down);
+      else if (du < dw !== clip) (nx = Math.sign(p) * b.ax), (nz = Math.sign(p) * b.az), (d = clip ? Math.min(du, dt * 30) : du);
+      else (nx = -Math.sign(q) * b.az), (nz = Math.sign(q) * b.ax), (d = clip ? Math.min(dw, dt * 30) : dw);
       s.x += nx * d;
       s.y += ny * d;
       s.z += nz * d;
@@ -355,13 +436,24 @@ export class Flight {
         s.vx -= vn * nx * 1.15;
         s.vy -= vn * ny * 1.15;
         s.vz -= vn * nz * 1.15;
+        if (!ny && this.inside) this.glance(nx, nz, dt);
+      }
+    }
+    // lining of a tunnel
+    const lid = (this.env.ceiling?.(s.x, s.z, s.y) ?? Infinity) - HEAD;
+    if (s.y > lid - 1.2) {
+      s.vy -= Math.max(0, (s.y - lid + 1.2) * 26 + s.vy * 7) * dt;
+      if (s.y > lid) {
+        s.y = lid;
+        if (s.vy > 0) (hit = Math.max(hit, s.vy)), (s.vy = 0);
+        if (s.pitch > 0) s.pitch = approach(s.pitch, 0, 0.15, dt);
       }
     }
     // ground and water: a cushion first, then a hard floor along the slope
     const e = 1.5;
-    const g = this.env.ground(s.x, s.z);
-    const gx = (this.env.ground(s.x + e, s.z) - this.env.ground(s.x - e, s.z)) / (2 * e);
-    const gz = (this.env.ground(s.x, s.z + e) - this.env.ground(s.x, s.z - e)) / (2 * e);
+    const g = this.env.ground(s.x, s.z, s.y);
+    const gx = this.rise(s.x + e, s.z, g) - this.rise(s.x - e, s.z, g);
+    const gz = this.rise(s.x, s.z + e, g) - this.rise(s.x, s.z - e, g);
     const floor = g + c.clearance;
     const depth = floor + 2.5 - s.y;
     if (depth > 0) {
@@ -389,7 +481,24 @@ export class Flight {
       if (!this.touching) this.info.contacts++;
       this.info.impact = hit;
       this.touching = true;
-    } else if (depth < 0.5 || s.y > floor + 1) this.touching = false;
+      this.calm = 0;
+    } else if ((this.calm += dt) > 0.4 && (depth < 0.5 || s.y > floor + 1)) this.touching = false; // sliding along something is one touch
+  }
+
+  /** Half the slope towards a place 1.5 m away; the edge of a cutting is a wall, not a slope. */
+  private rise(x: number, z: number, from: number): number {
+    const d = this.env.ground(x, z, this.state.y) - from;
+    return this.inside && Math.abs(d) > 1.5 ? 0 : d / 3;
+  }
+
+  /** Between walls a touch turns the broom along them, so that a tunnel can be flown at speed. */
+  private glance(nx: number, nz: number, dt: number): void {
+    const s = this.state;
+    const into = -(Math.sin(s.heading) * nx - Math.cos(s.heading) * nz);
+    if (into <= 0 || into > 0.8) return; // head on is head on
+    const side = Math.sin(s.heading) * -nz - Math.cos(s.heading) * nx > 0 ? 1 : -1; // along the wall is (-nz, nx)
+    const along = Math.atan2(-nz * side + nx * 0.06, -(nx * side + nz * 0.06));
+    s.heading = wrap(s.heading + wrap(along - s.heading) * (1 - Math.exp(-dt * 9)));
   }
 
   /** Beyond the mapped area the broom is turned back gently instead of hitting a wall. */

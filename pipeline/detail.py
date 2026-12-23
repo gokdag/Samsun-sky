@@ -5,11 +5,16 @@
   ROD  signed distance to the road edge (OSM centre lines, width from tags or road class)
   CLS  land cover (WorldCover + Copernicus leaf type + OSM) and road type
 
-usage: detail.py [all | stale | prune | <ix>_<iy> ...]      L7 tile indices
+Where bridges, ramps, the airport or landmarks are modelled (structures.py, decks.py, airport.py, landmarks.py), the finest level shows
+the ground below them: water runs on under a bridge, no road is painted there and trees stay below the deck.  Coarser levels are
+seen from beyond the reach of the models and keep the painted bridges.
+
+usage: detail.py [all | stale | built | prune | <ix>_<iy> ...]      L7 tile indices
   stale   rebuild only the tiles whose stored shoreline no longer matches the 10 m water mask
+  built   rebuild only the tiles with modelled structures
   prune   only delete tiles outside the covered area
 """
-import concurrent.futures as cf, io, math, os, pickle, sys, time
+import collections, concurrent.futures as cf, io, math, os, pickle, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config as C, grid as G, hydro, imagery as I, tiles as T
 import numpy as np, rasterio, shapely
@@ -17,6 +22,7 @@ from rasterio.features import rasterize
 from rasterio.transform import from_origin
 from rasterio.warp import Resampling, reproject, transform_bounds
 from scipy import ndimage as ndi
+from shapely.ops import substring
 from PIL import Image
 
 RES, PAD, N = 2.5, 32, 2048
@@ -29,11 +35,46 @@ BASIN = 0     # sea along a quay: no surf
 S = {}
 
 
+def models():
+    """Modelled bridges (ids of their ways), how high trees may grow below or beside them, and ground that models pave."""
+    path = lambda n: os.path.join(C.WORK, n + ".pkl"); ways, a, b, w, top, paved, squares, walks, mouths = set(), [], [], [], [], [], [], [], []
+    if os.path.exists(path("roads3d")):
+        import own
+        ways |= set(own.BUILT); walks = [own.outline(k) for k in own.WALKS]
+        E = pickle.load(open(path("roads3d"), "rb"))[0]; joint = collections.Counter(v for e in E if e.tunnel for v in e.ends)
+        for e in E:
+            if e.bridge: ways.add(e.way)
+            if e.tunnel and not e.foot:                                                          # its open ends, and how far behind them the tube begins (decks.py)
+                i = np.nonzero(e.g - e.h > 1.5)[0] if e.mountain else np.arange(len(e.s))
+                if len(i): mouths += [(*e.p[j], gap) for v, j, gap in ((e.ends[0], 0, e.s[i[0]]), (e.ends[1], -1, e.s[-1] - e.s[i[-1]])) if joint[v] == 1]
+            if e.t.get("bridge") == "boardwalk": walks.append(e.p)
+            if e.tunnel: continue
+            y = (e.h - e.g).astype("f8"); lo = np.minimum(y[:-1], y[1:]); off = np.maximum(np.abs(y[:-1]), np.abs(y[1:]))
+            on = np.full(len(lo), True) if e.bridge else off > 0.35
+            if not on.any(): continue
+            a.append(e.p[:-1][on]); b.append(e.p[1:][on]); w.append(np.full(on.sum(), e.w / 2 + 3) if e.bridge else e.w / 2 + 1.5 + 1.2 * off[on]); top.append(np.clip(lo[on] - 3.5, 0, 60) if e.bridge else np.zeros(on.sum()))
+    for n in ("airport", "landmarks"):
+        if os.path.exists(path(n)):
+            r = pickle.load(open(path(n), "rb"))
+            for m in [q[0] for q in r["sites"].values()] if isinstance(r, dict) else [r]: paved += [g for g, k in m.paved if k == 7]; squares += [g for g, k in m.paved if k == PAVED]
+    en = lambda p: np.stack([np.asarray(p)[..., 0] + C.ORIGIN_E, C.ORIGIN_N - np.asarray(p)[..., 1]], -1); walks = [(shapely.linestrings(en(p)), 2.4, 7, False) for p in walks]; paved, squares = ([shapely.transform(g, en) for g in q] for q in (paved, squares))
+    under = shapely.buffer(shapely.linestrings(np.stack([en(np.concatenate(a)), en(np.concatenate(b))], 1)), np.concatenate(w), cap_style="square") if a else np.zeros(0, object)
+    S.update(ways=ways, walks=walks, under=under, top=np.concatenate(top) if a else np.zeros(0), ut=shapely.STRtree(under), paved=paved, vt=shapely.STRtree(paved), squares=squares, mouths=np.array([(C.ORIGIN_E + x, C.ORIGIN_N - z, d) for x, z, d in mouths]).reshape(-1, 3))
+
+
+def shortened(g, w):
+    """A road without the part of its round end that would lie on the hill above a tunnel mouth, or None if nothing is left."""
+    if not len(S["mouths"]): return g
+    p = shapely.get_coordinates(g)[[0, -1]]; d = np.hypot(*(S["mouths"][:, None, :2] - p[None]).transpose(2, 0, 1)); near = d.argmin(0)
+    a, b = (max(0.0, w / 2 + 1.5 - S["mouths"][j, 2]) if d[j, k] < 1 else 0.0 for k, j in enumerate(near))
+    return g if a + b == 0 else substring(g, a, g.length - b) if a + b < g.length - 0.5 else None
+
+
 def init():
     """Per-process indexes of the vector data."""
-    d = hydro.osm()
+    d = hydro.osm(); models()
     roads, water, bridges, polys = [], [], [], []
-    for _, t, g in d["lines"]:
+    for way, t, g in d["lines"]:
         if g.geom_type != "LineString":
             continue
         tun = t.get("tunnel") not in (None, "no")
@@ -41,11 +82,11 @@ def init():
             w, k = ROAD[t["highway"]]
             lanes = hydro.num(t.get("lanes")); w = max(w, lanes * 3.3 + 1.2) if lanes and lanes < 9 else w
             w = hydro.num(t.get("width")) or w
-            roads.append((g, min(w, 30), k)); (bridges.append((g, w)) if t.get("bridge") not in (None, "no") else None)
+            up = t.get("bridge") not in (None, "no"); r = shortened(g, w); (roads.append((r, min(w, 30), k, up and way in S["ways"])) if r else None); (bridges.append((g, w, way in S["ways"])) if up else None)
         elif t.get("railway") in ("rail", "light_rail", "tram", "narrow_gauge") and not tun:
-            roads.append((g, 3.4, 6)); (bridges.append((g, 5)) if t.get("bridge") not in (None, "no") else None)
+            up = t.get("bridge") not in (None, "no"); r = shortened(g, 3.4); (roads.append((r, 3.4, 6, up and way in S["ways"])) if r else None); (bridges.append((g, 5, way in S["ways"])) if up else None)
         elif t.get("aeroway") in ("runway", "taxiway"):
-            roads.append((g, hydro.num(t.get("width")) or (45 if t["aeroway"] == "runway" else 18), 7))
+            roads.append((g, hydro.num(t.get("width")) or (45 if t["aeroway"] == "runway" else 18), 7, False))
         elif t.get("waterway") in hydro.WIDTH and not tun and t.get("intermittent") != "yes":
             water.append((g, min(hydro.num(t.get("width")) or hydro.WIDTH[t["waterway"]], 60)))
     for _, t, g in d["areas"]:
@@ -59,6 +100,7 @@ def init():
         if k is not None: polys.append((g, k))
     fp = pickle.load(open(os.path.join(C.WORK, "footprints.pkl"), "rb"))
     b = np.stack([np.minimum.reduceat(fp["xy"][:, 0], fp["start"][:-1]), np.maximum.reduceat(fp["xy"][:, 0], fp["start"][:-1]), np.minimum.reduceat(fp["xy"][:, 1], fp["start"][:-1]), np.maximum.reduceat(fp["xy"][:, 1], fp["start"][:-1])], 1)
+    roads += S["walks"]                                                                       # boardwalks: no reeds grow through them
     S.update(roads=roads, rt=shapely.STRtree([r[0] for r in roads]), water=water, wt=shapely.STRtree([w[0] for w in water]), bridges=bridges, bt=shapely.STRtree([b_[0] for b_ in bridges]),
              ports=hydro.ports(d), polys=polys, pt=shapely.STRtree([p[0] for p in polys]), fp=fp, fb=b, w10=np.load(f"{C.WORK}/water10.npy", mmap_mode="r"), k10=np.load(f"{C.WORK}/waterkind10.npy", mmap_mode="r"))
 
@@ -74,7 +116,7 @@ def lines_sd(items, west, north):
     best, kind = np.full((M, M), -999, "f4"), np.zeros((M, M), "u1")
     for sel in (lambda w: w >= 7, lambda w: w < 7):
         A, B, W, K = [], [], [], []
-        for g, w, k in items:
+        for g, w, k, *_ in items:
             if sel(w):
                 p = shapely.get_coordinates(g); A.append(p[:-1]); B.append(p[1:]); W.append(np.full(len(p) - 1, w)); K.append(np.full(len(p) - 1, k))
         if not A: continue
@@ -159,16 +201,20 @@ def tile(q):
         s2 = np.where((sat < 0) & (sat > -12), np.minimum(s2, -4), s2); wat = np.maximum(sat, s2)
     else: wat = sat
     # roads ------------------------------------------------------------------------------------------------
-    rl = [S["roads"][k] for k in S["rt"].query(box)]
-    rod, rk = lines_sd(rl, west, north) if rl else (np.full((M, M), -999, "f4"), np.zeros((M, M), "u1"))
-    ap = [(g, 1) for g, k in (S["polys"][k] for k in S["pt"].query(box)) if k == -7]
-    if ap:
-        a = edt_sd(rasterize(ap, (M, M), transform=tr, dtype="u1").astype(bool)); up = a > rod; rod[up] = a[up]; rk[up] = 7
-    br = [S["bridges"][k] for k in S["bt"].query(box)]
-    if br:
-        deck, _ = lines_sd([(g, w + 1.5, 1) for g, w in br], west, north); wat = np.minimum(wat, -deck)
-    # everything else that OSM draws across water without a bridge tag is a causeway or a mapping gap: water wins on wide water
-    rod = np.where((wat > 2) & (sat > 6), np.minimum(rod, -2), rod)
+    rl = [S["roads"][k] for k in S["rt"].query(box)]; br = [S["bridges"][k] for k in S["bt"].query(box)]; bare = (wat, sat)
+    ap = [(g, 1) for g, k in (S["polys"][k] for k in S["pt"].query(box)) if k == -7] + [(S["paved"][k], 1) for k in S["vt"].query(box)]
+    apron = edt_sd(rasterize(ap, (M, M), transform=tr, dtype="u1").astype(bool)) if ap else None
+    def ways(fine):
+        """Distance to roads, their kinds and the shoreline; fine: without what stands there as a model."""
+        wat, sat = bare; on = [r for r in rl if not (fine and r[3])]
+        rod, rk = lines_sd(on, west, north) if on else (np.full((M, M), -999, "f4"), np.zeros((M, M), "u1"))
+        if ap: up = apron > rod; rod[up] = apron[up]; rk[up] = 7
+        over = [(g, w + 1.5, 1) for g, w, m in br if not (fine and m)]
+        if over: deck, _ = lines_sd(over, west, north); wat = np.minimum(wat, -deck)
+        # everything else that OSM draws across water without a bridge tag is a causeway or a mapping gap: water wins on wide water
+        return wat, np.where((wat > 2) & (sat > 6), np.minimum(rod, -2), rod), rk
+    k = S["ut"].query(box); k = k[np.argsort(-S["top"][k])]                                   # the lowest deck decides
+    roof = rasterize(list(zip(S["under"][k], S["top"][k])), (M, M), transform=tr, fill=99, dtype="f4", all_touched=True) if len(k) else None
 
     # land cover ---------------------------------------------------------------------------------------------
     g10 = lambda src: G.warp(src, west, north, 10, 528, 528, Resampling.nearest, dtype="u1", fill=0, src_nodata=0, threads=1)
@@ -189,33 +235,38 @@ def tile(q):
     if len(ids):
         xy, st = S["fp"]["xy"], S["fp"]["start"]
         gs = shapely.polygons([shapely.linearrings(xy[st[k]:st[k + 1]]) for k in ids]); can[rasterize([(g, 1) for g in gs], (M, M), transform=tr, dtype="u1", all_touched=True).astype(bool)] = 0
-    can[(wat > 1) | (can < 1.4)] = 0
-    can[(rod > 0) & (rk != 5)] = 0
-    tall = ndi.uniform_filter((can > 2.5).astype("f4"), 9); tree = (can > 2.4) & ~np.isin(cls, (ORCHARD,))
-    cls = np.where((cls == 1) & (tall < 0.08), SHRUB, cls)
-    cls = np.where(tree & conifer, CONIFER, np.where(tree & (tall > 0.45) & np.isin(cls, (1, SHRUB, GRASS, CROP, BUILT, BARE)), 1, cls)); cls = np.where((cls == 1) & conifer, CONIFER, cls)
-    kind = np.repeat(np.repeat(k10, 4, 0), 4, 1); wet = wat > 0
-    # the refined shoreline reaches a little beyond the 10 m mask: such water is of the kind next to it, only mapped streams are rivers by default
-    beyond = (sat > 0) & (kind == 0)
-    if beyond.any() and k10.any():
-        far, (yy, xx) = ndi.distance_transform_edt(k10 == 0, return_indices=True); next_ = np.where(far <= 6, k10[yy, xx], 0)
-        kind = np.where(beyond, np.repeat(np.repeat(next_, 4, 0), 4, 1), kind)
-    seaside = ndi.maximum_filter(k10 == 1, 81); seaside = np.repeat(np.repeat(seaside, 4, 0), 4, 1)
-    cls = np.where((cls == BARE) & seaside, SAND, cls)
-    cls = np.where(wet, np.where(kind == 1, SEA, np.where(kind == 2, LAKE, RIVER)), np.where(np.isin(cls, (LAKE, SEA)), GRASS, cls)).astype("u1")
-    for p in harbours:
-        paved, rock = ras(p["paved"]), ras(p["rock"]); can[ras(p["built"]) | rock] = 0
-        # the canopy model takes the dark line where a quay meets the water for bushes; aprons carry none
-        brink = ndi.distance_transform_edt(~wet) * RES < 12 if wet.any() else wet
-        quayside = ndi.distance_transform_edt(~paved) * RES < 45 if paved.any() else paved
-        can[(paved & ((can < 5) | brink)) | (wet & quayside)] = 0
-        cls[paved & ~wet] = PAVED; cls[rock & ~wet] = ROCK; cls[quayside & wet & (cls == SEA)] = BASIN
-    cls |= (np.where(rod > -9, rk, 0).astype("u1") << 4)
+    if roof is not None: can = np.minimum(can, np.where(roof < 3, 0, roof))
+    def cover(can, cls, wat, rod, rk):
+        can[(wat > 1) | (can < 1.4)] = 0
+        can[(rod > 0) & (rk != 5)] = 0
+        tall = ndi.uniform_filter((can > 2.5).astype("f4"), 9); tree = (can > 2.4) & ~np.isin(cls, (ORCHARD,))
+        cls = np.where((cls == 1) & (tall < 0.08), SHRUB, cls)
+        cls = np.where(tree & conifer, CONIFER, np.where(tree & (tall > 0.45) & np.isin(cls, (1, SHRUB, GRASS, CROP, BUILT, BARE)), 1, cls)); cls = np.where((cls == 1) & conifer, CONIFER, cls)
+        kind = np.repeat(np.repeat(k10, 4, 0), 4, 1); wet = wat > 0
+        # the refined shoreline reaches a little beyond the 10 m mask: such water is of the kind next to it, only mapped streams are rivers by default
+        beyond = (sat > 0) & (kind == 0)
+        if beyond.any() and k10.any():
+            far, (yy, xx) = ndi.distance_transform_edt(k10 == 0, return_indices=True); next_ = np.where(far <= 6, k10[yy, xx], 0)
+            kind = np.where(beyond, np.repeat(np.repeat(next_, 4, 0), 4, 1), kind)
+        seaside = ndi.maximum_filter(k10 == 1, 81); seaside = np.repeat(np.repeat(seaside, 4, 0), 4, 1)
+        cls = np.where((cls == BARE) & seaside, SAND, cls)
+        cls = np.where(wet, np.where(kind == 1, SEA, np.where(kind == 2, LAKE, RIVER)), np.where(np.isin(cls, (LAKE, SEA)), GRASS, cls)).astype("u1")
+        for p in harbours:
+            paved, rock = ras(p["paved"]), ras(p["rock"]); can[ras(p["built"]) | rock] = 0
+            # the canopy model takes the dark line where a quay meets the water for bushes; aprons carry none
+            brink = ndi.distance_transform_edt(~wet) * RES < 12 if wet.any() else wet
+            quayside = ndi.distance_transform_edt(~paved) * RES < 45 if paved.any() else paved
+            can[(paved & ((can < 5) | brink)) | (wet & quayside)] = 0
+            cls[paved & ~wet] = PAVED; cls[rock & ~wet] = ROCK; cls[quayside & wet & (cls == SEA)] = BASIN
+        for g in S["squares"]: cls[ras(g) & ~wet] = PAVED
+        cls |= (np.where(rod > -9, rk, 0).astype("u1") << 4)
+        return can, wat, rod, cls
 
     # cut -------------------------------------------------------------------------------------------------------
-    p = slice(PAD, PAD + N); L = [(9, can[p, p], wat[p, p], rod[p, p], cls[p, p])]
+    p = slice(PAD, PAD + N); q = [v[p, p] for v in cover(can.copy(), cls.copy(), *ways(False))]; L = [(9, *q)]
     for lv in (8, 7):
         _, a, w, r, c = L[-1]; w, r = np.clip(w, -200, 200), np.clip(r, -200, 200); L.append((lv, I.box2(a), I.box2(w), I.box2(r), c[1::2, 1::2]))
+    if any(r[3] for r in rl) or any(b_[2] for b_ in br): L[0] = (9, *(v[p, p] for v in cover(can.copy(), cls.copy(), *ways(True))))
     size = np.zeros(4, int); cnt = 0
     for lv, a, w, r, c in L:
         n = a.shape[0] // 512; tx = RES * 2 ** (9 - lv)
@@ -266,7 +317,11 @@ def outdated(q):
 
 def main():
     t0 = time.time()
-    if sys.argv[1:] and sys.argv[1] not in ("all", "stale", "prune"):
+    if sys.argv[1:] == ["built"]:
+        models(); g = np.concatenate([S["under"], np.array(S["paved"], object)]); b = shapely.bounds(g); s = C.tile_size(7)
+        want = sorted({(int(x), int(y)) for x0, y0, x1, y1 in np.stack([(b[:, 0] - C.E_MIN) // s, (C.N_MAX - b[:, 3]) // s, (b[:, 2] - C.E_MIN) // s, (C.N_MAX - b[:, 1]) // s], 1) for x in (x0, x1) for y in (y0, y1)})
+        want = [q for q in want if any(os.path.exists(os.path.join(T.SEC, "CAN", "9", f"{q[0] * 4 + u}_{q[1] * 4 + v}.bin")) for u in range(4) for v in range(4))]
+    elif sys.argv[1:] and sys.argv[1] not in ("all", "stale", "prune"):
         want = [tuple(map(int, a.split("_"))) for a in sys.argv[1:]]
     else:
         prov = hydro.province().buffer(C.PROVINCE_BUFFER_M); shapely.prepare(prov)

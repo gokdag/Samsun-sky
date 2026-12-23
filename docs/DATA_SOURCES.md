@@ -14,10 +14,12 @@ Downloaded on 22 December 2026 by `pipeline/fetch.py`. Raw files stay in `data-c
 | [ESA WorldCover 2021 v200](https://doi.org/10.5281/zenodo.7254221) | land cover; its Sentinel-2 composite colours the land beyond the main image | 10 m | CC BY 4.0 |
 | [Canopy Height Maps v2](https://registry.opendata.aws/dataforgood-fb-forests/), Meta and World Resources Institute | position and height of trees | about 1 m | CC BY 4.0 |
 | [Dominant Leaf Type 2018](https://land.copernicus.eu), Copernicus Land Monitoring Service | broadleaf or conifer | 10 m | Copernicus open access |
-| [OpenStreetMap](https://www.openstreetmap.org/copyright), Geofabrik extract for Türkiye | names, peaks, rivers, lakes, coastline, quays, roads, districts | vector | ODbL 1.0 |
-| [Overture Maps buildings](https://docs.overturemaps.org/attribution/) 2026-12-16.0 | 432,917 footprints, of which 49,820 are from OpenStreetMap and the rest mostly Microsoft footprints | vector | ODbL 1.0 |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright), Geofabrik extract for Türkiye | names, peaks, rivers, lakes, coastline, quays, roads, districts; course of bridges, tunnels and railways, outlines of the airport and the landmarks, wind turbines; lighthouses and harbour lights, which mappers copied from the US list of lights (NGA Pub. 113) | vector | ODbL 1.0 |
+| [Overture Maps buildings](https://docs.overturemaps.org/attribution/) 2026-12-16.0 | 432,867 footprints, of which 49,792 are from OpenStreetMap and the rest mostly Microsoft footprints. Left out are outlines that a model replaces, and vehicles, bridges and tunnel mouths on main roads that the Microsoft detection took for houses | vector | ODbL 1.0 |
 | [WSF 3D v02](https://doi.org/10.1016/j.rse.2021.112877), DLR | estimate of building heights | 90 m | CC BY 4.0 |
 | [Poly Haven](https://polyhaven.com) textures | ground close to the rider: grass, soil, rock, sand, asphalt | 1.3–50 m tiles | CC0 |
+
+Bridges, tunnels, the airport and the landmarks are models of our own on these outlines. Where their dimensions come from is listed under [Sources for the models](#sources-for-the-models).
 
 The satellite image was taken on one almost cloudless morning. Sentinel-2A recorded granules 36TXL, 36TYL, 36TXM and 36TYM at 11:39 local time. Sentinel-2B had passed ten minutes earlier and supplies the eastern edge (37TCF, 37TCG); its colours were matched to the first image by regression over the pixels both share.
 
@@ -37,7 +39,35 @@ All datasets were changed: reprojected to EPSG:5256, resampled, cleaned and comb
 
 ### What the ODbL means here
 
-The shipped tiles contain material derived from OpenStreetMap and Overture (roads, streams, quays, names, buildings). If you publish the tiles, you must offer them, or the pipeline that makes them, under the ODbL. Pictures and films made with the app are produced works: they need the credit but not the share-alike licence.
+The shipped tiles contain material derived from OpenStreetMap and Overture (roads, bridges, streams, quays, names, buildings, outlines of the landmarks). If you publish the tiles, you must offer them, or the pipeline that makes them, under the ODbL. Pictures and films made with the app are produced works: they need the credit but not the share-alike licence.
+
+## Sources for the models
+
+Only facts were taken from these pages: dimensions, dates, places. No text, drawing or picture of them is part of the app.
+
+| Model | Source of its dimensions |
+|---|---|
+| Samsun-Çarşamba Airport | Aeronautical Information Publication of DHMİ, 2026: [AD 2 LTFH](https://www.dhmi.gov.tr/AIPDocuments/LT_AD_2_LTFH_en.pdf) with its aerodrome and parking charts |
+| Airfield of Samsun (LTFI) | OpenStreetMap, [airfield.directory](https://airfield.directory/airfield/LTFI) |
+| Flag pole of Kavak | [Haberler](https://www.haberler.com/2-bin-metrekarelik-turk-bayragi-samsun-da-11791499-haberi/), [Yeni Şafak](https://www.yenisafak.com/foto-galeri/gundem/turkiyenin-en-buyuk-bayragi-samsunda-dalgalaniyor-2-ayda-bir-degistiriliyor-2036735) |
+| Bandırma | [Wikipedia](https://en.wikipedia.org/wiki/SS_Band%C4%B1rma), [Vikipedi](https://tr.wikipedia.org/wiki/Band%C4%B1rma_Vapuru); its new place: [DHA](https://www.dha.com.tr/yerel-haberler/samsun/bandirma-gemi-muzesi-karadan-yurutuldu-2908241), [Hürriyet Daily News](https://www.hurriyetdailynews.com/amp/bandirma-ferry-makes-overland-journey-to-ataturks-landing-site-224292) |
+| Büyük Cami | [thesis of Atatürk Üniversitesi](https://eski.atauni.edu.tr/yuklemeler/32ae9beb68b208142bf7385523ec739e.pdf), pp. 144–151 |
+| Onur Anıtı | [Wikipedia](https://en.wikipedia.org/wiki/Statue_of_Honor) |
+| Amazon monument and lions | [Dünya](https://www.dunya.com/gundem/amazonlar-koylerine-yerlesti-haberi-182894) |
+| 19 Mayıs Stadium | [StadiumDB](https://stadiumdb.com/stadiums/tur/samsun_19_mayis_stadyumu), [Wikipedia](https://en.wikipedia.org/wiki/Samsun_19_May%C4%B1s_Stadium) |
+| Sheraton | [Wikipedia](https://en.wikipedia.org/wiki/Sheraton_Hotel_Samsun) |
+| Clock tower of Samsun | [Wikipedia](https://en.wikipedia.org/wiki/Samsun_Clock_Tower) |
+| Göğceli mosque | [Vikipedi](https://tr.wikipedia.org/wiki/G%C3%B6%C4%9Fceli_Camii) |
+| Çetinkaya Bridge | [Samsun municipality](https://samsun.bel.tr/samsunda-yasam/gezilecek-yerler/cetinkaya-koprusu), [Bafra municipality](https://bafra.bel.tr/Sayfa/5fc0a52cfdcac104104ae405/Cetinkaya-Koprusu) |
+| Old bridge of Çarşamba | [Province of Samsun](https://samsun.ktb.gov.tr/TR-216919/tarihi-carsamba-koprusu.html), [Vikipedi](https://tr.wikipedia.org/wiki/Tarihi_%C3%87ar%C5%9Famba_K%C3%B6pr%C3%BCs%C3%BC) |
+| Bird sanctuary | [Wikipedia](https://en.wikipedia.org/wiki/K%C4%B1z%C4%B1l%C4%B1rmak_Delta), [TRT Haber](https://www.trthaber.com/haber/yasam/kus-cenneti-dogal-yasam-alaniyla-ilgi-cekiyor-378316.html), [Son Dakika](https://www.sondakika.com/guncel/haber-koruma-calismalari-kizilirmak-deltasi-nda-saz-20549330/) on the purple swamphen |
+| Tütün İskelesi | [Haber7](https://www.haber7.com/seyahat/haber/2976325-milli-mucadelenin-ilk-adimlarinin-atildigi-kurtulus-yolu) |
+| Amisos cable car | [Wikipedia](https://en.wikipedia.org/wiki/Samsun_Amisos_Hill_Gondola) |
+| Wind turbines | [thewindpower.net](https://www.thewindpower.net/windfarm_en_15391_alize.php), [Global Energy Monitor](https://gem.wiki/Kayad%C3%BCz%C3%BC_wind_farm) |
+
+What these pages do not say was measured in photographs, or assumed ([which is which](GEO_ACCURACY.md#landmarks)). The photographs are from Wikimedia Commons under free licences and were only looked at: SAMSUN BANDIRMA VAPURU, Bandırma Vapuru, Samsun Büyük Camii (Öner Akgün), Samsun Great Mosque 2846 to 2848, Büyük Camii, Amazon Anıtı, Atatürk Anıtı, Saathane Meydanı, Vezirköprü Saat Kulesi, Göğceli Camii, Samsun 19 Mayıs Stadyumu (Ekim 2019), Samsun sheraton, Sheraton Samsun, Samsun Çarşamba Airport and its control tower.
+
+For the bridges and tunnels no published heights were found. Clearances, gradients and depths of decks are the usual ones of roads and railways.
 
 ## Live weather
 
@@ -97,10 +127,10 @@ GEDTM30 was itself made from Copernicus DEM and ALOS World 3D with satellite lid
 |---|---|
 | Google 3D Tiles, Mapbox, Bing Maps, Cesium ion | need a key or an account |
 | Esri World Imagery | terms do not allow a local cache for this use |
-| GlobalBuildingAtlas heights | CC BY-NC |
 | FABDEM | non-commercial licence |
 | JRC GHSL building height | the download service was not available |
 | OpenAerialMap | no images of the province |
+| [GlobalBuildingAtlas](https://github.com/zhu-xlab/GlobalBuildingAtlas) | its heights and the outlines it adds to OpenStreetMap and Microsoft are CC BY-NC 4.0, which cannot be merged with ODbL data |
 | EMODnet Bathymetry 2022 | downloaded, but depth is not visible from the air here, so it is not used |
 | Weather stations of the Turkish State Meteorological Service (MGM) | the data is [sold through MEVBİS](https://mgm.gov.tr/site/urunler.aspx); no documented free interface was found |
 | Rain picture of EUMETView | of its 53 warnings 44 were false, and it saw 9 of 21 rainy moments |

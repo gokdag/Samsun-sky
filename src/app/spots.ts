@@ -10,6 +10,8 @@ export interface Spot {
   agl: number;
   heading: number;
   speed?: number;
+  /** Something people built, listed under "Ünlü yerler". */
+  famous?: true;
 }
 
 /** Take-off places. Positions are real; every one is checked against the map data in tests/geo. */
@@ -24,4 +26,16 @@ export const SPOTS: Spot[] = [
   { id: 'ugurlu', name: { tr: 'Yeşilırmak baraj gölleri', en: 'Yeşilırmak reservoirs' }, text: { tr: 'Suat Uğurlu ve Hasan Uğurlu', en: 'Suat Uğurlu and Hasan Uğurlu' }, lon: 36.642, lat: 41.045, agl: 230, heading: 185 },
   { id: 'civa', name: { tr: 'Yeşilırmak Deltası', en: 'Yeşilırmak Delta' }, text: { tr: 'Civa Burnu ve Çarşamba Ovası', en: 'Cape Civa and the Çarşamba Plain' }, lon: 36.655, lat: 41.392, agl: 280, heading: 180 },
   { id: 'terme', name: { tr: 'Terme kıyısı', en: 'Terme coast' }, text: { tr: 'Simenit Gölü ve kıyı sazlıkları', en: 'Lake Simenit and the coastal reeds' }, lon: 36.97, lat: 41.305, agl: 130, heading: 262 },
+  { famous: true, id: 'bandirma', name: { tr: 'Bandırma Vapuru', en: 'SS Bandırma' }, text: { tr: 'Tütün İskelesi’nden İstiklal Meydanı’na', en: 'Over the Tobacco Pier to İstiklal Square' }, lon: 36.34186, lat: 41.29306, agl: 17, heading: 268, speed: 13 },
+  { famous: true, id: 'buyukcami', name: { tr: 'Büyük Cami', en: 'Great Mosque' }, text: { tr: 'Eski çarşının 1884 tarihli camisi ve saat kulesi', en: 'The mosque of 1884 near the old clock tower' }, lon: 36.33361, lat: 41.29531, agl: 20, heading: 218, speed: 11 },
+  { famous: true, id: 'onur', name: { tr: 'Onur Anıtı', en: 'Statue of Honour' }, text: { tr: 'Atatürk’ün 1932’de açılan atlı heykeli', en: 'Atatürk on horseback, unveiled in 1932' }, lon: 36.33622, lat: 41.28943, agl: 10, heading: 157, speed: 7 },
+  { famous: true, id: 'bayrak', name: { tr: 'Dev Türk Bayrağı', en: 'Giant Turkish flag' }, text: { tr: 'Kavak’ta 116 metrelik direk', en: 'The 116 m pole at Kavak' }, lon: 36.07930, lat: 41.08466, agl: 96, heading: 240, speed: 22 },
+  { famous: true, id: 'kuscenneti', name: { tr: 'Kuş Cenneti', en: 'Bird sanctuary' }, text: { tr: 'Cernek Gölü’nde ördekler ve gözlemevi', en: 'Ducks and the bird hide on Lake Cernek' }, lon: 36.06531, lat: 41.65221, agl: 7, heading: 25, speed: 11 },
+  { famous: true, id: 'amisos', name: { tr: 'Amisos Tepesi', en: 'Amisos Hill' }, text: { tr: 'Amazon Heykeli ve teleferik', en: 'Amazon statue and cable car' }, lon: 36.32884, lat: 41.32564, agl: 38, heading: 234, speed: 16 },
+  { famous: true, id: 'stadyum', name: { tr: '19 Mayıs Stadyumu', en: '19 May Stadium' }, text: { tr: 'Samsun–Ordu yolu viyadüğünün yanında', en: 'Beside the viaduct of the Samsun–Ordu road' }, lon: 36.46516, lat: 41.23036, agl: 62, heading: 242, speed: 26 },
+  { famous: true, id: 'viyaduk', name: { tr: 'İlkadım viyadüğü', en: 'İlkadım viaduct' }, text: { tr: 'Sahil yolunun 2,6 kilometrelik köprüsü', en: 'The coast road’s bridge of 2.6 km' }, lon: 36.35713, lat: 41.26811, agl: 22, heading: 240, speed: 24 },
+  { famous: true, id: 'havalimani', name: { tr: 'Çarşamba Havalimanı', en: 'Çarşamba Airport' }, text: { tr: '13 numaralı piste son yaklaşma', en: 'On final approach to runway 13' }, lon: 36.54114, lat: 41.27308, agl: 92, heading: 133, speed: 60 },
+  { famous: true, id: 'tunel', name: { tr: 'Havza Tüneli', en: 'Havza Tunnel' }, text: { tr: 'Samsun–Ankara yolunda 900 metre yer altı', en: '900 metres underground on the road to Ankara' }, lon: 35.6499, lat: 40.92792, agl: 4, heading: 27, speed: 20 },
+  { famous: true, id: 'cetinkaya', name: { tr: 'Çetinkaya Köprüsü', en: 'Çetinkaya Bridge' }, text: { tr: 'Bafra’da Kızılırmak üstünde yedi kemer', en: 'Seven arches over the Kızılırmak at Bafra' }, lon: 35.88382, lat: 41.57024, agl: 20, heading: 212, speed: 18 },
+  { famous: true, id: 'carsamba', name: { tr: 'Çarşamba Köprüsü', en: 'Çarşamba Bridge' }, text: { tr: 'Yeşilırmak’ın eski köprüsü', en: 'The old bridge over the Yeşilırmak' }, lon: 36.72553, lat: 41.19578, agl: 14, heading: 343, speed: 16 },
 ];

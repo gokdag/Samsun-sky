@@ -1,10 +1,11 @@
-// Tries the app in the engine of Safari: controls with real mouse and key events, the tour, top speed, an overload, Yelkovan and bad weather.
-//   node tools/webkit.mjs [controls|flight|overload|greeting|weather|live|memory]
-// Without a part it does the first five, in about two minutes. `live` asks the real weather services once, `memory` takes another minute.
+// Tries the app in the engine of Safari: controls with real mouse and key events, the tour, top speed, bridges and sights, an overload, Yelkovan and bad weather.
+//   node tools/webkit.mjs [controls|flight|places|overload|greeting|weather|live|memory]
+// Without a part it does the first six, in about three minutes. `live` asks the real weather services once, `memory` takes another minute.
 // Needs macOS with the Xcode command line tools and the running app (npm run dev, or its address in SKY_URL).
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { SPOTS } from '../src/app/spots.ts';
 
 const url = new URL(process.env.SKY_URL ?? 'http://localhost:5188/');
 const part = (name) => !process.argv[2] || process.argv[2] === name;
@@ -25,7 +26,7 @@ const check = (name, ok) => {
 };
 const run = (script, size, seconds, ...more) => {
   url.searchParams.set('live', script === 'live.js' ? '1' : '0'); // measurements need the same sky every time
-  const r = spawnSync(join(bin, 'driver'), [url.href, join(here, script), size, String(seconds), ...more], { encoding: 'utf8', env: { ...process.env, DYLD_INSERT_LIBRARIES: join(bin, 'still.dylib') } });
+  const r = spawnSync(join(bin, 'driver'), [url.href, resolve(here, script), size, String(seconds), ...more], { encoding: 'utf8', env: { ...process.env, DYLD_INSERT_LIBRARIES: join(bin, 'still.dylib') } });
   const lines = r.stdout.trim().split('\n');
   const errors = lines.filter((l) => l.startsWith('page error'));
   for (const l of errors) console.log(`  ${l}`);
@@ -48,6 +49,19 @@ if (part('flight')) {
     console.table(r.fast);
   }
   check('the finest ground is there in every picture at top speed', !!r?.fast.every((f) => f.terrain > 0.99 && f.detail > 0.99));
+  check('no tile failed, no graphics error', r?.failed === 0 && r?.gl === 0);
+}
+
+if (part('places')) {
+  console.log('Bridges, the airport and the sights, window 1512 x 860 on a Retina display');
+  const script = join(bin, 'places.js');
+  writeFileSync(script, `const SPOTS = ${JSON.stringify(SPOTS.filter((s) => s.famous))};\n${readFileSync(join(here, 'places.js'), 'utf8')}`);
+  const r = run(script, '1512x860', 75, 'visible');
+  if (r) {
+    console.table(r.flight);
+    console.log(`  inside the tunnel after ${r.tunnel_s} s, contacts: ${r.contacts}`);
+  }
+  check('the broom flies into the Havza tunnel by itself', !!r?.tunnel_s && r.contacts === 0);
   check('no tile failed, no graphics error', r?.failed === 0 && r?.gl === 0);
 }
 

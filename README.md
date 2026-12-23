@@ -1,14 +1,14 @@
 # Samsun Sky
 
-Fly a broom over the real province of Samsun, Türkiye, in the browser. The terrain, coastline, rivers, lakes, forests, roads and buildings come from open geodata. There is no fixed route: you can go anywhere in the province.
+Fly a broom over the real province of Samsun, Türkiye, in the browser. The terrain, coastline, rivers, lakes, forests, roads and buildings come from open geodata. Bridges, tunnels, the airport and the landmarks of the province are modelled on top of it. There is no fixed route: you can go anywhere in the province.
 
-[Demo video](artifacts/samsun-sky-demo.mp4) (27 s, 1080p, 60 fps), rendered with the app itself.
+[Demo video](artifacts/samsun-sky-demo.mp4) (27 s, 1080p, 60 fps), rendered with the app itself, before the live weather, the bridges and the landmarks were added.
 
 ## Run it
 
 You need Node 22.12 or newer and a browser with WebGL 2. The project was developed and tested with Google Chrome on an Apple M4 Pro, and checked there in the engine of Safari.
 
-The landscape comes with the repository: 13,752 files, about 600 MB, in `public/data`. The download therefore takes a while.
+The landscape comes with the repository: 14,338 files, about 635 MB, in `public/data`. The download therefore takes a while.
 
 ```bash
 git clone --depth 1 https://github.com/gokdag/Samsun-sky.git && cd Samsun-sky && npm install
@@ -24,7 +24,7 @@ Then open http://localhost:5188. For a production build:
 npm run build && npm run preview
 ```
 
-The build ends up in `dist/` as plain files (about 620 MB), which any web server can host.
+The build ends up in `dist/` as plain files (about 640 MB), which any web server can host.
 
 The app needs no API key. Only the live weather comes from other servers. Without a connection everything else works as usual.
 
@@ -48,7 +48,15 @@ The app needs no API key. Only the live weather comes from other servers. Withou
 | Photo, fullscreen, sound | `P`, `F`, `N` | |
 | Menu, help | `Esc`, `F1` | Start |
 
-Click the view to steer with the mouse. Keys are read by position, so Turkish Q and F layouts work too. On touch screens, drag to steer and use the buttons on the screen. On a gamepad, button A also starts the flight. The menu holds take-off places, time, live weather or clouds of your choice, graphics quality and language (Turkish or English).
+Click the view to steer with the mouse. Keys are read by position, so Turkish Q and F layouts work too. On touch screens, drag to steer and use the buttons on the screen. On a gamepad, button A also starts the flight. The menu holds take-off places in two lists, time, live weather or clouds of your choice, graphics quality and language (Turkish or English).
+
+## Bridges, tunnels and landmarks
+
+The start page has a second list, "Ünlü yerler / Landmarks": the Bandırma, the Great Mosque, the flag pole of Kavak, the bird sanctuary of the Kızılırmak Delta, Amisos Hill, the stadium, the airport and more. You take off a little way before each of them.
+
+- Every bridge on the map has a deck, railings and piers. You can fly under them, land on them, and follow the roads through the tunnels. The broom finds the way into a tunnel by itself if you follow the road at up to 30 m/s, and at twice that speed into the two long tubes at Havza.
+- Bridges and tunnels stand where the map has them. How high a deck lies is calculated from what it has to cross, not measured.
+- The landmarks follow published dimensions and photographs. What no source says is assumed: [Geographic accuracy](docs/GEO_ACCURACY.md#bridges-tunnels-and-landmarks) lists it for each of them.
 
 ## Live weather
 

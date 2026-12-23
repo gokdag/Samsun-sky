@@ -82,7 +82,7 @@ export class TileStore {
   private readonly busy: number[] = [];
   private asked: Tile[] = [];
   private wanted: Tile[] = [];
-  /** Largest priority value that still finds room in each texture array. */
+  /** Priority value of the first tile that finds no room in each texture array. */
   private readonly limit: Record<Layer, number> = { height: Infinity, color: Infinity, detail: Infinity };
   private ready: { t: Tile; r: TileResult }[] = [];
   private readonly pending = new Map<number, { t: Tile; w: number }>();
@@ -144,19 +144,26 @@ export class TileStore {
   /**
    * A wide view can ask for more tiles than the texture arrays hold. Those that rank beyond the capacity are
    * not loaded at all: without this limit they would be fetched, find no room, and be fetched again for ever.
+   * Tiles that the view does not ask for, but that slot() may not give up, take up room as well.
    */
   private admit(): void {
+    const kept: Record<Layer, number> = { height: 0, color: 0, detail: 0 };
+    for (const t of this.tiles.values()) if (t.asked !== this.frame && this.kept(t)) for (const k of LAYERS) if (t.layer[k] >= 0) kept[k]++;
     for (const k of LAYERS) {
-      const room = this.arrays[k].spec.layers - 6;
+      const room = this.arrays[k].spec.layers - Math.max(6, kept[k] + 2);
       const p: number[] = [];
       for (const t of this.asked) if (t.has[k]) p.push(t.priority);
-      this.limit[k] = p.length <= room ? Infinity : p.sort((a, b) => a - b)[room - 1];
+      this.limit[k] = p.length <= room ? Infinity : p.sort((a, b) => a - b)[room];
     }
     this.wanted = this.asked.filter((t) => t.state === 'queued' && this.fits(t));
     if (this.frame % 300 === 0) for (const t of this.tiles.values()) if (t.state === 'queued' && t.asked < this.frame - 300) this.tiles.delete(t.key);
   }
   private fits(t: Tile): boolean {
-    return LAYERS.every((k) => !t.has[k] || t.priority <= this.limit[k]);
+    return LAYERS.every((k) => !t.has[k] || t.priority < this.limit[k]);
+  }
+  /** Coarse ancestors, and whatever was needed for this picture or the last one. */
+  private kept(t: Tile): boolean {
+    return t.level <= 3 || t.used >= this.frame - 1;
   }
 
   /** Dispatch the most urgent requests and upload finished tiles within a time budget. */
@@ -224,14 +231,14 @@ export class TileStore {
   private slot(kind: Layer): number {
     const a = this.arrays[kind].alloc();
     if (a >= 0) return a;
-    // Evict the stalest tile that is not needed right now; coarse ancestors are kept.
+    // Evict the stalest tile that is not needed right now.
     let worst: Tile | null = null;
     for (const t of this.tiles.values()) {
-      if (t.layer[kind] < 0 || t.level <= 3 || t.used >= this.frame - 1) continue;
+      if (t.layer[kind] < 0 || this.kept(t)) continue;
       if (!worst || t.used < worst.used || (t.used === worst.used && t.priority > worst.priority)) worst = t;
     }
     // Then one that is asked for but ranks beyond the capacity, usually far behind the rider.
-    if (!worst) for (const t of this.asked) if (t.layer[kind] >= 0 && t.level > 3 && t.priority > this.limit[kind] && (!worst || t.priority > worst.priority)) worst = t;
+    if (!worst) for (const t of this.asked) if (t.layer[kind] >= 0 && t.level > 3 && t.priority >= this.limit[kind] && (!worst || t.priority > worst.priority)) worst = t;
     if (!worst) return -1;
     this.evict(worst);
     return this.arrays[kind].alloc();

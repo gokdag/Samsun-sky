@@ -121,6 +121,7 @@ def finish():
     load = lambda n: np.load(os.path.join(C.WORK, n))
     p7 = os.path.join(C.WORK, "dem7.npy")
     a7 = load("dem7.npy") if os.path.exists(p7) else load("dem7_raw.npy")
+    import airfields; log("airfields levelled, largest change %.1f m" % airfields.lay(a7, m7))
     a6 = coarser(a7, m7, m6, load("dem6_raw.npy"))
     a5 = coarser(a6, m6, m5, load("dem5_raw.npy"))
     a4 = coarser(a5, m5, m4, load("dem4_raw.npy"))

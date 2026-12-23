@@ -76,7 +76,7 @@ async function bench(): Promise<void> {
     for (let i = 0; i < max && calm < 4; i++) {
       place(v);
       engine.render(1 / 60);
-      calm = engine.store.idle && engine.buildings.idle ? calm + 1 : 0;
+      calm = engine.store.idle && engine.buildings.idle && engine.structures.idle ? calm + 1 : 0;
       await new Promise((r) => setTimeout(r, engine.store.idle ? 0 : 4));
     }
   };
@@ -118,6 +118,7 @@ async function bench(): Promise<void> {
         clouds: [() => (engine.clouds.enabled = false), () => (engine.clouds.enabled = true)],
         forest: [() => (engine.forest.group.visible = false), () => (engine.forest.group.visible = true)],
         buildings: [() => (engine.buildings.group.visible = false), () => (engine.buildings.group.visible = true)],
+        structures: [() => (engine.structures.group.visible = false), () => (engine.structures.group.visible = true)],
         undergrowth: [() => (engine.undergrowth.group.visible = false), () => (engine.undergrowth.group.visible = true)],
         objectShadows: [() => (engine.objects.enabled = false), () => (engine.objects.enabled = true)],
         terrain: [() => (engine.terrain.mesh.visible = false), () => (engine.terrain.mesh.visible = true)],
@@ -137,7 +138,7 @@ async function bench(): Promise<void> {
     /** Black land against the sky, nothing else (tools/skyline.mjs). */
     async silhouette(v: View) {
       engine.clouds.enabled = false;
-      engine.forest.group.visible = engine.buildings.group.visible = engine.undergrowth.group.visible = false;
+      engine.forest.group.visible = engine.buildings.group.visible = engine.structures.group.visible = engine.undergrowth.group.visible = false;
       await settle({ ...v, debug: 5 });
       for (let i = 0; i < 4; i++) engine.render(1 / 60);
       return { png: canvas.toDataURL('image/png'), alt: engine.position.y, width: engine.width, height: engine.height };
@@ -164,7 +165,7 @@ async function studio(): Promise<void> {
   const engine = await Engine.create({ canvas, base, quality: quality ?? 'ultra', size: [w, hgt] });
   Object.assign(engine.clouds.settings, { steps: 700, step: 14, scale: 0.75 });
   engine.clouds.resize(w, hgt);
-  const film = new Director(engine, new WorldEnv(engine.store, engine.heights, engine.buildings));
+  const film = new Director(engine, new WorldEnv(engine.store, engine.heights, engine.buildings, engine.structures.solids));
   const sheet = document.createElement('canvas');
   sheet.width = w;
   sheet.height = hgt;

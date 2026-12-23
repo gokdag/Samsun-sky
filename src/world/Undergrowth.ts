@@ -56,6 +56,7 @@ void main() {
   vRel = p; vH = position.y; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
   float cell = k.z; bool flip = r.y > 0.5; vUv = vec2((cell + (flip ? 0.5 - position.x * 0.49 : 0.5 + position.x * 0.49)) * 0.25, 0.995 - position.y * 0.985);
   vec3 macro = uCol.w < 0.0 ? vec3(0.06, 0.08, 0.03) : satColor(textureLod(uColor, vec3(uCol.xy + f * uCol.z, uCol.w), 0.0).rgb * uColorScale);
+  if (cls == 6 && macro.b > 0.69 * macro.g) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);                // paved, see ground.glsl.ts
   float dry = smoothstep(0.25, 0.8, textureLod(uNoise, vec2(c + uCell) * uGrid.z * (31.0 / 8192.0), 0.0).g + (r.w - 0.5) * 0.35);
   vAlb = macro * (1.15 + 0.5 * r.z) * mix(vec3(0.96, 1.03, 0.82), vec3(1.10, 1.0, 0.78), dry);
   vN = normalize(vec3(cos(yaw + 1.57) * 0.5, 1.0, sin(yaw + 1.57) * 0.5));

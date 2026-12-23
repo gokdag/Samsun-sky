@@ -11,7 +11,7 @@
  {
   "name": "delta_to_nebiyan",
   "relief_deg": 1.43,
-  "mean_error_deg": -0.054,
+  "mean_error_deg": -0.055,
   "rms_error_deg": 0.071,
   "worst_error_deg": 0.242,
   "best_azimuth_shift_deg": 0,
@@ -30,7 +30,7 @@
   "name": "vezirkopru_to_kunduz",
   "relief_deg": 1.97,
   "mean_error_deg": -0.046,
-  "rms_error_deg": 0.053,
+  "rms_error_deg": 0.054,
   "worst_error_deg": 0.154,
   "best_azimuth_shift_deg": 0.01,
   "pixel_deg": 0.033

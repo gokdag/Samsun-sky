@@ -86,9 +86,10 @@ export class Precipitation {
     return a.rain * air.live * (1 - k * k);
   }
 
-  update(dt: number, p: Vector3, air: Air, depth: Texture): void {
+  /** roof: 1 where nothing falls because the rider is in a tunnel. */
+  update(dt: number, p: Vector3, air: Air, depth: Texture, roof = 0): void {
     this.depth.value = depth;
-    const rate = Precipitation.rate(air, p.y);
+    const rate = Precipitation.rate(air, p.y) * (1 - roof);
     this.mesh.visible = rate > 0.03;
     if (Number.isNaN(this.last.x) || this.last.distanceTo(p) > 400) this.speed.set(0, 0, 0);
     else if (dt > 0) this.speed.copy(p).sub(this.last).divideScalar(dt);

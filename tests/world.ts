@@ -10,6 +10,8 @@ import { Places, type PlaceData } from '../src/app/Places.ts';
 import { decodeHeights, readSections, type Sections } from '../src/data/tileformat.ts';
 import type { Manifest, Tile, TileStore } from '../src/data/TileStore.ts';
 import { HeightField, sampleTile } from '../src/world/HeightField.ts';
+import { Solids } from '../src/world/Solids.ts';
+import { readStructures } from '../src/data/structure.worker.ts';
 import type { FlightEnv } from '../src/flight/Flight.ts';
 
 export const DATA = join(import.meta.dirname, '..', 'public', 'data');
@@ -93,3 +95,39 @@ export const bearing = (a: { x: number; z: number }, b: { x: number; z: number }
 export const turn = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
 export const median = (v: number[]) => [...v].sort((a, b) => a - b)[v.length >> 1];
 export const quantile = (v: number[], q: number) => [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * q))];
+
+/** Bridges, tunnels and landmarks as the flight model meets them, read from the shipped tiles as they are needed. */
+export const structureIndex = existsSync(join(DATA, 's', 'index.json')) ? (JSON.parse(readFileSync(join(DATA, 's', 'index.json'), 'utf8')) as { level: number; tiles: Record<string, [number, number, number]> }) : null;
+export function structureTile(key: string) {
+  const b = inflateSync(readFileSync(join(DATA, 's', `${key}.bin`)));
+  return readStructures(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer);
+}
+export const solids = new Solids();
+const have = new Set<string>();
+/** Tiles around a place, so that a flight can be made there. */
+export function near(x: number, z: number, radius = 3000): void {
+  for (let i = -radius; i <= radius; i += 1000)
+    for (let j = -radius; j <= radius; j += 1000) {
+      const k = solids.keyAt(x + i, z + j);
+      if (have.has(k) || !structureIndex?.tiles[k]) continue;
+      have.add(k);
+      const t = structureTile(k);
+      solids.put(k, t.boxes, t.zones);
+    }
+}
+/** The world with everything built on it, without trees and houses. */
+export const built = (): FlightEnv => {
+  const land = (x: number, z: number) => Math.max(0, field.height(x, z));
+  const ground = (x: number, z: number, y = Infinity) => solids.shape(x, y, z, land(x, z)).floor;
+  return {
+    ...env(),
+    ground,
+    ceiling: (x, z, y) => solids.shape(x, y, z, land(x, z)).ceiling,
+    inside: (x, z, y) => {
+      const p = solids.shape(x, y, z, land(x, z));
+      return p.tunnel ? 2 : p.inside ? 1 : 0;
+    },
+    boxes: (x, z, r, out) => solids.boxes(x, z, r, out),
+    opening: (x, y, z, dx, dz, low, high, reach, held, slack) => solids.opening(x, y, z, dx, dz, low, high, reach, ground, held, slack),
+  };
+};

@@ -73,6 +73,7 @@ export class Terrain {
       uColorScale: { value: 0.5 },
       uCurv: { value: 1 / (2 * REFRACTED_RADIUS) },
       uCam: { value: new Vector3() },
+      uSkirt: { value: 1 },
       uCamMod: { value: new Vector2() },
       uTreeFar: { value: store.quality.treeImpostor },
       uBuildFar: { value: store.quality.buildings },

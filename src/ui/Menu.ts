@@ -39,6 +39,8 @@ export class Menu {
   /** False until the first flight starts. */
   flown = false;
   private readonly body = h('div.page');
+  /** Which take-off places are listed: famous places or the landscape. */
+  private famous = false;
   private mapState = { x: 0, z: 0, scale: 160 };
   private pick: { x: number; z: number; name: string } | null = null;
   private stopMap: (() => void) | null = null;
@@ -97,8 +99,13 @@ export class Menu {
 
   private start(): Node[] {
     const lang = getLang();
-    const list = h('ol.spots', { 'aria-label': t('departure') });
-    const skies = SPOTS.map((s) => {
+    const list = h('ol.spots', { 'aria-label': t(this.famous ? 'famous' : 'land') });
+    const tabs = h('div.tabs', { role: 'tablist', 'aria-label': t('departure') }, ...(['land', 'famous'] as const).map((k) => h('button', { role: 'tab', 'aria-selected': String(this.famous === (k === 'famous')), onclick: () => {
+      this.famous = k === 'famous';
+      this.render();
+      this.body.querySelector<HTMLElement>('[role=tab][aria-selected=true]')?.focus({ preventScroll: true });
+    } }, t(k))));
+    const skies = SPOTS.filter((s) => !!s.famous === this.famous).map((s) => {
       const sky = h('i');
       list.append(h('li', {}, h('button', { onclick: () => this.host.spot(s) }, h('b', {}, s.name[lang]), h('span', {}, s.text[lang]), sky)));
       return { sky, ...lonLatToWorld(s.lon, s.lat) };
@@ -123,7 +130,7 @@ export class Menu {
         h('button', { onclick: this.go('map') }, t('map')),
         h('button', { onclick: this.go('settings') }, t('settings')),
         h('button', { onclick: this.go('controls') }, t('controls'))),
-      h('div.over', {}, h('h3', {}, t('departure')), by),
+      h('div.over', {}, h('h3', {}, t('departure')), tabs, by),
       list,
       h('footer', {},
         h('button.quiet', { onclick: this.go('sources') }, t('sources')),

@@ -13,6 +13,8 @@ interface Tag {
 
 const REACH = [90000, 45000, 32000, 15000, 9000, 6000, 4000, 2500];
 const MAX = 26;
+/** What comes first where names compete: rank and distance. A famous building close by is wanted more than the quarters around it. */
+const claim = (p: Place, d: number): number => (p.k === 'landmark' ? 0 : p.r) * 9000 + d;
 
 /** Place names standing in the landscape, drawn like the lettering of a topographic sheet: water in serif italics, peaks with their height. */
 export class Labels {
@@ -62,7 +64,7 @@ export class Labels {
       this.cand = this.places.data.places
         .map((p) => ({ p, d: Math.hypot(p.x - eye.x, p.z - eye.z) }))
         .filter(({ p, d }) => d < REACH[p.r] * high * (p.k === 'peak' ? 1.3 : p.k === 'water' ? 1.1 : 1) && d > 120)
-        .sort((a, b) => a.p.r * 9000 + a.d - (b.p.r * 9000 + b.d))
+        .sort((a, b) => claim(a.p, a.d) - claim(b.p, b.d))
         .slice(0, 90)
         .map((q) => q.p);
       for (const [p, t] of this.tags) if (!this.cand.includes(p)) {
@@ -76,7 +78,7 @@ export class Labels {
     let checks = 0;
     for (const p of this.cand) {
       const d = Math.hypot(p.x - eye.x, p.z - eye.z);
-      const lift = p.k === 'peak' ? 8 : p.k === 'water' ? 3 : 24;
+      const lift = p.k === 'peak' ? 8 : p.k === 'water' ? 3 : p.h ? p.h + 6 : 24;
       const top = apparent(Math.max(p.y, 0) + lift, d);
       this.v.set(p.x - eye.x, top - eye.y, p.z - eye.z, 1).applyMatrix4(this.m);
       let t = this.tags.get(p);
