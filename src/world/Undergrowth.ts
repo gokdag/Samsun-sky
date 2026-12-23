@@ -2,6 +2,7 @@ import { BufferAttribute, DataTexture, DoubleSide, GLSL3, Group, InstancedBuffer
 import { ROOT_SIZE, ROOT_X, ROOT_Z } from '../core/geo.ts';
 import type { TileStore } from '../data/TileStore.ts';
 import { PRECISION } from '../gfx/fullscreen.ts';
+import { AIR_GLSL, SNOW_GLSL } from '../sky/air.glsl.ts';
 import { ATMO_MEDIUM, ATMO_SURFACE } from '../sky/atmosphere.glsl.ts';
 import { OBJECT_SHADOW_GLSL } from '../sky/ObjectShadow.ts';
 import { SHADOW_GLSL } from '../sky/TerrainShadow.ts';
@@ -22,7 +23,7 @@ uniform vec4 uBand;                       // inner fade start/end, outer fade st
 uniform float uDetTexel;
 uniform vec3 uCam; uniform float uCurv, uTime, uColorScale; uniform vec2 uWind;
 uniform sampler2DArray uColor, uDetail; uniform sampler2D uNoise;
-out vec2 vUv; out vec3 vRel; flat out vec3 vAlb; flat out float vSun; out float vH; flat out vec3 vN;
+out vec2 vUv; out vec3 vRel; flat out vec3 vAlb; flat out float vSun; out float vH; flat out vec3 vN; flat out vec4 vAir;
 vec3 satColor(vec3 b) { return max(vec3(dot(b, vec3(0.8883, 0.3373, -0.2256)), dot(b, vec3(-0.0420, 0.8010, 0.2410)), dot(b, vec3(-0.0055, -0.4084, 1.4138))), vec3(0.0015)); }
 uint hash(uvec2 p) { uint h = p.x * 374761393u + p.y * 668265263u; h = (h ^ (h >> 13)) * 1274126177u; return h ^ (h >> 16); }
 void main() {
@@ -47,7 +48,8 @@ void main() {
   float size = smoothstep(uBand.x, uBand.y, d0) * (1.0 - smoothstep(uBand.z, uBand.w, d0));
   float H = k.x * (0.65 + 0.7 * r.w) * (0.7 + 0.6 * patch_) * size, W = max(H * k.y, 0.0) * mix(1.0, 1.7, smoothstep(0.5, 2.5, uGrid.z - 1.0));
   if (H < 0.03) return;
-  float g = uHgt.w < 0.0 ? 0.0 : heightCubic(uHgt.xy + f * uHgt.z, uHgt.w);
+  float g = uHgt.w < 0.0 ? 0.0 : heightCubic(uHgt.xy + f * uHgt.z, uHgt.w), white = snowAt(g, air(xz, 3.0).w, patch_ - 0.5);
+  H *= 1.0 - 0.75 * white;                                                                       // only the tips stand out of the snow
   float yaw = r.x * 6.2832 + position.z * 1.5708, sway = position.y * position.y * H * (0.05 + 0.05 * sin(uTime * 1.6 + (uCam.x + xz.x) * 0.23 + (uCam.z + xz.y) * 0.17 + r.y * 2.0));
   vec3 base = vec3(xz.x, g - uCam.y - dot(xz, xz) * uCurv - 0.04, xz.y);
   vec3 p = base + vec3(cos(yaw) * position.x * W * 0.5, position.y * H, sin(yaw) * position.x * W * 0.5) + vec3(uWind.x, 0.0, uWind.y) * sway;
@@ -57,13 +59,15 @@ void main() {
   float dry = smoothstep(0.25, 0.8, textureLod(uNoise, vec2(c + uCell) * uGrid.z * (31.0 / 8192.0), 0.0).g + (r.w - 0.5) * 0.35);
   vAlb = macro * (1.15 + 0.5 * r.z) * mix(vec3(0.96, 1.03, 0.82), vec3(1.10, 1.0, 0.78), dry);
   vN = normalize(vec3(cos(yaw + 1.57) * 0.5, 1.0, sin(yaw + 1.57) * 0.5));
+  gAir = vAir = airAt(base, g);
   vSun = terrainShadow(base, g) * cloudShadow(base) * objectShadow(base + vec3(0.0, H * 0.7, 0.0), vec3(0.0, 1.0, 0.0));
 }`;
 const FS = /* glsl */ `
 layout(location = 0) out vec4 fragColor;
-in vec2 vUv; in vec3 vRel; flat in vec3 vAlb; flat in float vSun; in float vH; flat in vec3 vN;
+in vec2 vUv; in vec3 vRel; flat in vec3 vAlb; flat in float vSun; in float vH; flat in vec3 vN; flat in vec4 vAir;
 uniform sampler2D uPlants;
 void main() {
+  gAir = vAir;
   vec4 t = texture(uPlants, vUv); vec2 g = fwidth(vUv) * vec2(2048.0, 512.0); float lod = log2(max(max(g.x, g.y), 1.0));
   float a = clamp((t.a * (1.0 + lod * 0.3) - 0.38) / max(fwidth(t.a), 0.18) + 0.5, 0.0, 1.0); if (a < 0.13) discard;
   float alt = uCamAlt + vRel.y; vec3 V = normalize(-vRel);
@@ -220,7 +224,7 @@ export class Undergrowth {
       uBand: { value: new Vector4() },
       uDetTexel: { value: 2.5 },
     };
-    const lib = PRECISION + ATMO_MEDIUM + ATMO_SURFACE + SHADOW_GLSL + OBJECT_SHADOW_GLSL;
+    const lib = PRECISION + ATMO_MEDIUM + ATMO_SURFACE + SHADOW_GLSL + OBJECT_SHADOW_GLSL + AIR_GLSL + SNOW_GLSL;
     const material = new RawShaderMaterial({ glslVersion: GLSL3, uniforms: this.uniforms, vertexShader: '#define VERTEX_STAGE\n' + lib + HEIGHT_GLSL + VS, fragmentShader: lib + LEAF_LIGHT + FS, side: DoubleSide, alphaToCoverage: a2c, blending: NoBlending });
     const pos = new BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0, -1, 0, 1, 1, 0, 1, 1, 1, 1, -1, 1, 1]), 3);
     const idx = new BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]), 1);

@@ -1,4 +1,6 @@
 import type { Places, Place } from '../app/Places.ts';
+import type { Spell } from '../weather/words.ts';
+import { degrees, drawSky } from './skies.ts';
 
 /** Draws the overview map: satellite relief, province and district borders, names. Shared by the mini-map and the map panel. */
 export class MapView {
@@ -7,12 +9,17 @@ export class MapView {
   private readonly districts = new Path2D();
   private readonly rivers = new Path2D();
   private readonly centres: { n: string; x: number; z: number }[] = [];
+  /** The districts and the province itself. */
+  private readonly capitals: Set<string>;
+  /** Live weather at a place, shown beside the district centres; null without. */
+  weather: ((x: number, z: number) => Spell) | null = null;
 
   constructor(readonly places: Places, base: string) {
     const ring = (p: Path2D, r: number[]) => {
       for (let i = 0; i < r.length; i += 2) (i ? p.lineTo : p.moveTo).call(p, r[i], r[i + 1]);
       p.closePath();
     };
+    this.capitals = new Set([...places.data.districts.map((d) => d.n), 'Samsun']);
     for (const r of places.data.province) ring(this.province, r);
     for (const d of places.data.districts) {
       for (const r of d.r) ring(this.districts, r);
@@ -71,14 +78,17 @@ export class MapView {
 
   private names(c: CanvasRenderingContext2D, w: number, h: number, cx: number, cz: number, scale: number): void {
     const used: [number, number, number, number][] = [];
-    const put = (n: string, x: number, z: number, font: string, fill: string, dot: Place | null) => {
+    const put = (n: string, x: number, z: number, font: string, fill: string, dot: Place | null, sky: Spell | null = null) => {
       const px = (x - cx) / scale + w / 2;
       const py = (z - cz) / scale + h / 2;
       if (px < -20 || py < -10 || px > w + 20 || py > h + 10) return;
       c.font = font;
-      const tw = c.measureText(n).width;
-      const x0 = dot ? px + 7 : px - tw / 2;
-      const box: [number, number, number, number] = [dot ? px - 7 : x0 - 3, py - 10, x0 + tw + 3, py + 9];
+      const deg = sky ? degrees(sky) : '';
+      const nw = c.measureText(n).width;
+      const tw = nw + (sky ? 30 + c.measureText(deg).width : 0);
+      const left = dot && px + 7 + tw > w && px - 7 - tw > 0; // no room to the right of the dot
+      const x0 = left ? px - 7 - tw : dot ? px + 7 : px - tw / 2;
+      const box: [number, number, number, number] = [dot && !left ? px - 7 : x0 - 3, py - 10, left ? px + 7 : x0 + tw + 3, py + 9];
       if (used.some((u) => u[0] < box[2] && u[2] > box[0] && u[1] < box[3] && u[3] > box[1])) return;
       used.push(box);
       c.lineWidth = 3;
@@ -97,7 +107,15 @@ export class MapView {
       }
       c.strokeText(n, x0, py);
       c.fillText(n, x0, py);
+      if (!sky) return;
+      drawSky(c, sky.kind, x0 + nw + 15, py - 1, 21);
+      c.fillStyle = '#ffd27a';
+      c.lineWidth = 3;
+      c.strokeStyle = 'rgba(8, 22, 31, .72)';
+      c.strokeText(deg, x0 + nw + 28, py);
+      c.fillText(deg, x0 + nw + 28, py);
     };
+    const sky = (p: { n: string; x: number; z: number }) => (this.weather && this.capitals.has(p.n) ? this.weather(p.x, p.z) : null);
     c.textBaseline = 'middle';
     const sans = '"Sofia Sans Semi Condensed Variable", sans-serif';
     const serif = '"Source Serif 4 Variable", serif';
@@ -107,9 +125,9 @@ export class MapView {
       const water = p.k === 'water' || p.k === 'dam';
       const font = water ? `italic 500 ${p.r <= 1 ? 14 : 12.5}px ${serif}` : p.k === 'peak' ? `500 12px ${sans}` : p.k === 'place' ? `${p.r <= 2 ? 700 : 500} ${p.r === 0 ? 19 : p.r <= 2 ? 15 : 13}px ${sans}` : `500 12px ${sans}`;
       const label = p.k === 'peak' ? `${p.n} ${Math.round(p.ele ?? p.y)}` : p.n;
-      put(label, p.x, p.z, font, water ? '#b9e4f4' : p.k === 'peak' ? '#f3d9a4' : '#ffffff', water ? null : p);
+      put(label, p.x, p.z, font, water ? '#b9e4f4' : p.k === 'peak' ? '#f3d9a4' : '#ffffff', water ? null : p, p.k === 'place' ? sky(p) : null);
     }
-    for (const d of this.centres) put(d.n, d.x, d.z, `700 15px ${sans}`, 'rgba(255,255,255,.9)', null);
+    for (const d of this.centres) put(d.n, d.x, d.z, `700 15px ${sans}`, 'rgba(255,255,255,.9)', null, sky(d));
   }
 
   /** Arrow that marks the rider. */

@@ -9,6 +9,9 @@ export const CREDITS: { what: { tr: string; en: string }; name: string; by: stri
   { what: { tr: 'Akarsular, yollar, yer adları', en: 'Rivers, roads, place names' }, name: 'OpenStreetMap', by: '© OpenStreetMap contributors', licence: 'ODbL 1.0', url: 'https://www.openstreetmap.org/copyright' },
   { what: { tr: 'Bina tabanları', en: 'Building footprints' }, name: 'Overture Maps 2026-12-16', by: 'Overture Maps Foundation, OpenStreetMap contributors, Microsoft', licence: 'ODbL 1.0', url: 'https://docs.overturemaps.org/attribution/' },
   { what: { tr: 'Bina yükseklikleri (tahmini)', en: 'Building heights (estimated)' }, name: 'World Settlement Footprint 3D', by: 'DLR, Esch et al. 2022', licence: 'CC BY 4.0', url: 'https://doi.org/10.1016/j.rse.2021.112877' },
+  { what: { tr: 'Canlı hava (hesaplanmış)', en: 'Live weather (calculated)' }, name: 'Weather data by Open-Meteo.com', by: 'Open-Meteo, from the models of the national weather services', licence: 'CC BY 4.0, non-commercial service', url: 'https://open-meteo.com/' },
+  { what: { tr: 'Canlı hava (havalimanı gözlemleri)', en: 'Live weather (airport observations)' }, name: 'MET Norway, METAR', by: 'Data from MET Norway', licence: 'NLOD 2.0 / CC BY 4.0', url: 'https://api.met.no/' },
+  { what: { tr: 'Canlı bulutlar (uydu)', en: 'Live clouds (satellite)' }, name: 'EUMETView, Meteosat cloud mask and cloud top height', by: `Contains modified EUMETSAT Meteosat products ${new Date().getUTCFullYear()}`, licence: 'CC BY 4.0', url: 'https://view.eumetsat.int/' },
   { what: { tr: 'Zemin dokuları', en: 'Ground textures' }, name: 'Poly Haven', by: 'Poly Haven contributors', licence: 'CC0', url: 'https://polyhaven.com' },
   { what: { tr: 'Yazı tipleri', en: 'Typefaces' }, name: 'Sofia Sans, Source Serif 4', by: 'The Sofia Sans Project Authors, Adobe', licence: 'OFL 1.1', url: 'https://openfontlicense.org' },
 ];
@@ -17,4 +20,6 @@ export const LEGAL: { tr: string; en: string } = {
   tr: 'Bütün veriler bu proje için yeniden izdüşürüldü, örneklendi ve birleştirildi. Copernicus programından kanunen veya yetki devriyle sorumlu kuruluşlar, Copernicus WorldDEM-30 verisinin kullanımından doğan hiçbir sorumluluğu üstlenmez.',
   en: 'All data were reprojected, resampled and combined for this project. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.',
 };
+/** Added while the sky shows live data. */
+export const LIVE_CREDIT = 'Weather: Open-Meteo.com, MET Norway, EUMETSAT';
 export const SHORT_CREDIT = '© OpenStreetMap contributors · Copernicus Sentinel data 2026 · OpenGeoHub · Meta/WRI · DLR · Overture';

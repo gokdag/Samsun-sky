@@ -96,7 +96,15 @@ vec2 octa(vec3 n) {
   vec2 p = n.y >= 0.0 ? n.xz : (1.0 - abs(n.zx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.z >= 0.0 ? 1.0 : -1.0);
   return p * 0.5 + 0.5;
 }
-vec3 skyIrradiance(vec3 n) { return texture(uIrradiance, octa(n) * (15.0 / 16.0) + 0.5 / 16.0).rgb; }
+// Light below the clouds of the region, see airAt: x direct sun where no map of cloud shadows reaches, y share of the sky they cover,
+// z their light as a share of all the light above them, w how far above the low clouds. As it stands here: an open sky.
+vec4 gAir = vec4(1.0, 0.0, 0.0, 0.0);
+const vec3 COOL = vec3(0.95, 1.0, 1.07);      // daylight below clouds is about 1000 K cooler than sun and sky together
+vec3 openSky(vec3 n) { return texture(uIrradiance, (octa(n) * 15.0 + 0.5) / vec2(16.0, 18.0)).rgb; }
+/** Sun and sky together on level ground without any clouds. */
+vec3 daylight() { return texture(uIrradiance, vec2(0.5, 17.5 / 18.0)).rgb; }
+uniform float uFlashLight;     // lightning: light it throws on everything below the clouds
+vec3 skyIrradiance(vec3 n) { vec3 s = openSky(n) + vec3(0.75, 0.86, 1.0) * uFlashLight * (0.6 + 0.4 * n.y); return gAir.y > 0.0 ? mix(s, daylight() * COOL * gAir.z * (0.56 + 0.44 * n.y) + vec3(0.75, 0.86, 1.0) * uFlashLight * (0.6 + 0.4 * n.y), gAir.y) : s; }
 
 vec2 skyUv(vec3 dir) {
   float r = Rg + max(uCamAlt, 1.0) * 1e-3;
@@ -108,7 +116,9 @@ vec2 skyUv(vec3 dir) {
   float u = sqrt(clamp(-0.5 * dot(a, b) + 0.5, 0.0, 1.0));
   return clamp(vec2(u, v), vec2(0.5 / 192.0, 0.5 / 128.0), 1.0 - vec2(0.5 / 192.0, 0.5 / 128.0));
 }
-vec3 skyRadiance(vec3 dir) { return texture(uSkyView, skyUv(dir)).rgb; }
+// Seen from below a wide deck of clouds is darkest at the horizon (standard overcast sky of the CIE); from above it is evenly white.
+float overcast(float dy) { return dy < 0.0 ? 1.0 : 0.43 + 0.86 * dy; }
+vec3 skyRadiance(vec3 dir) { vec3 s = texture(uSkyView, skyUv(dir)).rgb; return gAir.y > 0.0 ? mix(s, daylight() * COOL * gAir.z / PI * overcast(max(dir.y, 0.0)), gAir.y) : s; }
 
 float columnDensity(float h0, float h1, float H) {
   float d = h1 - h0;

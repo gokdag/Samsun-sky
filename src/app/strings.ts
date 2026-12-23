@@ -1,3 +1,5 @@
+import type { Kind } from '../weather/words.ts';
+
 export type Lang = 'tr' | 'en';
 
 const tr = {
@@ -27,6 +29,18 @@ const tr = {
   speed: 'Uçuş hızı',
   time: 'Günün saati',
   clouds: 'Bulut',
+  live: 'Canlı hava',
+  liveOn: 'Samsun’da {time} itibarıyla ölçülen ve hesaplanan hava. Kapatırsan bulutu kendin seçersin.',
+  liveWait: 'Samsun’un havası soruluyor.',
+  liveNone: 'Şu an hava verisi alınamıyor. Bulutu aşağıdan seçebilirsin, birkaç dakika sonra yeniden denenecek.',
+  liveOff: 'Bulutu kendin seçiyorsun.',
+  liveMap: 'Şu anki hava, {time}',
+  wind: 'rüzgâr',
+  still: 'rüzgârsız',
+  skies: {
+    clear: 'açık', veiled: 'ince yüksek bulutlu', few: 'az bulutlu', partly: 'parçalı bulutlu', mostly: 'çok bulutlu', overcast: 'kapalı', mist: 'puslu', fog: 'sisli',
+    drizzle: 'hafif yağmurlu', rain: 'yağmurlu', downpour: 'kuvvetli yağmurlu', snow: 'kar yağışlı', thunder: 'gök gürültülü',
+  } as Record<Kind, string>,
   quality: 'Görüntü kalitesi',
   low: 'Düşük',
   medium: 'Orta',
@@ -141,6 +155,18 @@ const en: Dict = {
   speed: 'Flight speed',
   time: 'Time of day',
   clouds: 'Clouds',
+  live: 'Live weather',
+  liveOn: 'The weather in Samsun as measured and calculated for {time}. Switch it off to choose the clouds yourself.',
+  liveWait: 'Asking for the weather in Samsun.',
+  liveNone: 'No weather data can be reached right now. Choose the clouds below; the next attempt follows in a few minutes.',
+  liveOff: 'You choose the clouds yourself.',
+  liveMap: 'Weather now, {time}',
+  wind: 'wind',
+  still: 'no wind',
+  skies: {
+    clear: 'clear', veiled: 'thin high clouds', few: 'few clouds', partly: 'partly cloudy', mostly: 'mostly cloudy', overcast: 'overcast', mist: 'misty', fog: 'foggy',
+    drizzle: 'light rain', rain: 'rain', downpour: 'heavy rain', snow: 'snow', thunder: 'thunderstorm',
+  },
   quality: 'Image quality',
   low: 'Low',
   medium: 'Medium',
@@ -239,3 +265,5 @@ export function t<K extends keyof Dict>(k: K): Dict[K] {
 }
 /** Numbers in the reader's own notation. */
 export const num = (v: number, digits = 0): string => v.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-GB', { maximumFractionDigits: digits, minimumFractionDigits: digits });
+/** Time of day in Samsun. */
+export const clock = (ms: number): string => new Date(ms).toLocaleTimeString(lang === 'tr' ? 'tr-TR' : 'en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });

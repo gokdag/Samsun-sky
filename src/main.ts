@@ -13,6 +13,7 @@ import type { QualityName } from './core/quality.ts';
 import { WorldEnv } from './flight/WorldEnv.ts';
 import { Director } from './cinematic/Director.ts';
 import { DISSOLVE, SHOTS } from './cinematic/film.ts';
+import { Field, NOWHERE, type Air } from './weather/field.ts';
 import { Companion } from './yelkovan/Companion.ts';
 import type { Pose } from './yelkovan/Yelkovan.ts';
 
@@ -25,6 +26,8 @@ interface View {
   broom?: { yaw?: number; bank?: number; wave?: number };
   /** Yelkovan beside the camera: metres to the right, up and ahead, degrees relative to the view. */
   yelkovan?: { right: number; up: number; ahead: number; yaw?: number; pitch?: number; bank?: number; pose?: Partial<Pose>; t?: number };
+  /** Invented weather, the same over the whole region: whatever differs from a clear day without wind. */
+  weather?: Partial<Air>;
 }
 const RAD = Math.PI / 180;
 
@@ -35,6 +38,7 @@ const quality = q.get('quality') as QualityName | null;
 async function bench(): Promise<void> {
   const engine = await Engine.create({ canvas, base, quality: quality ?? 'high', size });
   const companion = new Companion(engine);
+  let shown = 'null';
   const place = (v: View) => {
     const p = lonLatToWorld(v.lon, v.lat);
     engine.position.x = p.x;
@@ -53,6 +57,13 @@ async function bench(): Promise<void> {
     if (v.broom?.wave !== undefined) engine.broom.show(v.broom.wave);
     companion.show(v.yelkovan ? { ...v.yelkovan, heading: v.heading ?? 0 } : null);
     engine.terrain.uniforms.uDebug.value = v.debug ?? 0;
+    const sky = JSON.stringify(v.weather ?? null);
+    if (sky !== shown) {
+      shown = sky;
+      const f = new Field();
+      if (v.weather) f.fill({ low: 0, mid: 0, high: 0, base: 900, top: 1500, rain: 0, melt: 2500, haze: 0.05, floor: 0, deep: 900, windE: 0, windN: 0, aloftE: 0, aloftN: 0, temp: 15, snowline: NOWHERE, thunder: 0, ...v.weather });
+      engine.air.show(v.weather ? f : null, 0);
+    }
     for (const [k, x] of Object.entries(v.set ?? {})) {
       const path = k.split('.');
       const last = path.pop()!;
@@ -201,7 +212,7 @@ async function studio(): Promise<void> {
 async function start(): Promise<void> {
   if (q.has('manual')) return bench();
   if (q.get('film') === 'studio') return studio();
-  const app = await App.create(canvas, base, { ...(quality ? { quality } : {}), size, pixelRatio: q.has('pr') ? Number(q.get('pr')) : undefined });
+  const app = await App.create(canvas, base, { ...(quality ? { quality } : {}), ...(q.get('live') === '0' ? { live: false } : {}), size, pixelRatio: q.has('pr') ? Number(q.get('pr')) : undefined });
   (window as unknown as Record<string, unknown>).__sky = { app, engine: app.engine, lonLatToWorld };
   await app.run(SPOTS.find((s) => s.id === q.get('spot')) ?? SPOTS[0]);
   document.body.dataset.ready = '1';

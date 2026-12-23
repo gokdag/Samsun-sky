@@ -1,5 +1,6 @@
 import { test as base, expect, type Page } from '@playwright/test';
 import type { App } from '../../src/app/App.ts';
+import { Services } from './services.ts';
 
 /** What main.ts leaves on the window for tools and tests. */
 export interface Sky {
@@ -32,6 +33,8 @@ export interface Sample {
 export interface Flown {
   page: Page;
   errors: string[];
+  /** Stand in for the weather services. Silent unless told otherwise, so that the sky is the same in every test. */
+  services: Services;
   /** Start the app and wait until the landscape is complete. */
   open(query?: string): Promise<void>;
   /** Start and take off from a place on the list. */
@@ -45,6 +48,8 @@ export interface Flown {
 export const test = base.extend<{ sky: Flown }>({
   sky: async ({ page }, use) => {
     const errors: string[] = [];
+    const services = new Services();
+    await services.listen(page);
     // the browser reports a refused draw call as a mere warning, but it leaves a hole in the landscape
     page.on('console', (m) => (m.type() === 'error' || /WebGL|GL_INVALID/.test(m.text())) && errors.push(m.text()));
     page.on('pageerror', (e) => errors.push(String(e)));
@@ -83,6 +88,7 @@ export const test = base.extend<{ sky: Flown }>({
     await use({
       page,
       errors,
+      services,
       open,
       record,
       takeOff: async (spot = 'samsun', query = '') => {

@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, FrontSide, GLSL3, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, RawShaderMaterial, Vector2, Vector3, type IUniform } from 'three';
 import { PRECISION } from '../gfx/fullscreen.ts';
+import { AIR_GLSL, SNOW_GLSL } from '../sky/air.glsl.ts';
 import { ATMO_MEDIUM, ATMO_SURFACE } from '../sky/atmosphere.glsl.ts';
 import { OBJECT_SHADOW_GLSL } from '../sky/ObjectShadow.ts';
 import { SHADOW_GLSL } from '../sky/TerrainShadow.ts';
@@ -80,8 +81,8 @@ export class Terrain {
     const fs = TERRAIN_FS.replace('//ATMO', ATMO_MEDIUM + ATMO_SURFACE)
       .replace('//SHADOW', SHADOW_GLSL + OBJECT_SHADOW_GLSL + CANOPY_SHADOW)
       .replace('//WATER', WATER_GLSL)
-      .replace('//GROUND', GROUND_GLSL);
-    const material = new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: PRECISION + HEIGHT_GLSL + TERRAIN_VS.replaceAll('PATCH', PATCH_CELLS.toFixed(1)), fragmentShader: PRECISION + fs, uniforms: this.uniforms, side: FrontSide });
+      .replace('//GROUND', SNOW_GLSL + GROUND_GLSL);
+    const material = new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: PRECISION + HEIGHT_GLSL + TERRAIN_VS.replace('//AIR', AIR_GLSL).replaceAll('PATCH', PATCH_CELLS.toFixed(1)), fragmentShader: PRECISION + fs, uniforms: this.uniforms, side: FrontSide });
     this.mesh = new Mesh(g, material);
     this.mesh.frustumCulled = false;
     // Last of the solid things: crowns, roofs and grass hide much of the ground, which then needs no shading.

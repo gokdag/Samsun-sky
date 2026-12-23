@@ -105,7 +105,7 @@ export class Director {
     await loadTitleFonts();
     e.date = new Date(s.utc);
     e.clouds.enabled = true;
-    e.clouds.settings.coverage = s.clouds;
+    e.air.fair = s.clouds;
     this.grade(s);
     // rides follow the ground, so the ground has to be there before the path is final
     this.seek(0);

@@ -38,9 +38,8 @@ export class Companion {
     const threads = new Threads(e.shared);
     e.scene.add(figure.group, threads.plain);
     e.overlay.add(threads.over);
-    figure.group.visible = true;
+    // all of it stays hidden meanwhile: the loading screen may be gone already
     await e.warm([...figure.group.children, threads.plain], [threads.over]);
-    figure.group.visible = false;
     this.figure = figure;
     this.threads = threads;
   }
@@ -62,7 +61,7 @@ export class Companion {
         this.tips[side].set(s.x + o[0], s.y + o[1], s.z + o[2]);
       }
     }
-    threads.update(dt, s && vapour > 0.01 ? this.tips : null, vapour, e.position, e.clouds.enabled && e.clouds.settings.coverage > 0.01, e.depth);
+    threads.update(dt, s && vapour > 0.01 ? this.tips : null, vapour, e.position, e.clouds.enabled && e.air.visible, e.depth);
   }
 
   /** For still pictures: stand beside the camera. */

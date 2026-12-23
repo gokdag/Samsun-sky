@@ -18,7 +18,7 @@ for (let i = 0; i < Number(runs); i++) {
     };
     requestAnimationFrame(tick);
   });
-  await page.goto(`${URL_BASE}?${query}`);
+  await page.goto(`${URL_BASE}?live=0&${query}`);
   await page.waitForFunction(() => globalThis.__marks?.ready, null, { timeout: 60000 });
   rows.push(await page.evaluate(() => {
     const m = globalThis.__marks;

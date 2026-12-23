@@ -1,12 +1,12 @@
-// Tries the app in the engine of Safari: controls with real mouse and key events, the tour, top speed, an overload and Yelkovan.
-//   node tools/webkit.mjs [controls|flight|overload|greeting|memory]
-// Without a part it does the first four, in less than two minutes. `memory` takes another.
+// Tries the app in the engine of Safari: controls with real mouse and key events, the tour, top speed, an overload, Yelkovan and bad weather.
+//   node tools/webkit.mjs [controls|flight|overload|greeting|weather|live|memory]
+// Without a part it does the first five, in about two minutes. `live` asks the real weather services once, `memory` takes another minute.
 // Needs macOS with the Xcode command line tools and the running app (npm run dev, or its address in SKY_URL).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-const url = process.env.SKY_URL ?? 'http://localhost:5188/';
+const url = new URL(process.env.SKY_URL ?? 'http://localhost:5188/');
 const part = (name) => !process.argv[2] || process.argv[2] === name;
 const here = join(import.meta.dirname, 'webkit');
 const bin = join(import.meta.dirname, '..', 'data-cache', 'webkit');
@@ -24,7 +24,8 @@ const check = (name, ok) => {
   console.log(`  ${ok ? '✓' : '✘'} ${name}`);
 };
 const run = (script, size, seconds, ...more) => {
-  const r = spawnSync(join(bin, 'driver'), [url, join(here, script), size, String(seconds), ...more], { encoding: 'utf8', env: { ...process.env, DYLD_INSERT_LIBRARIES: join(bin, 'still.dylib') } });
+  url.searchParams.set('live', script === 'live.js' ? '1' : '0'); // measurements need the same sky every time
+  const r = spawnSync(join(bin, 'driver'), [url.href, join(here, script), size, String(seconds), ...more], { encoding: 'utf8', env: { ...process.env, DYLD_INSERT_LIBRARIES: join(bin, 'still.dylib') } });
   const lines = r.stdout.trim().split('\n');
   const errors = lines.filter((l) => l.startsWith('page error'));
   for (const l of errors) console.log(`  ${l}`);
@@ -62,6 +63,20 @@ if (part('greeting')) {
   const r = run('greet.js', '1512x860', 75, 'visible');
   if (r) console.table(r.flight);
   for (const [name, ok] of Object.entries(r?.checks ?? { 'the check came to its end': false })) check(name, ok);
+}
+
+if (part('weather')) {
+  console.log('Weather, window 1512 x 860 on a Retina display');
+  const r = run('weather.js', '1512x860', 60, 'visible');
+  if (r) console.table(r.flight);
+  check('no picture is held up when rain or snow begins', !!r && r.flight.every((f) => f.begins_ms < 60));
+  check('no graphics error', r?.gl === 0);
+}
+
+if (process.argv[2] === 'live') {
+  const r = run('live.js', '1280x720', 40);
+  if (r) console.log(`  ${JSON.stringify(r)}`);
+  check('the weather of this moment is in the sky', r?.state === 'live');
 }
 
 if (process.argv[2] === 'memory') {

@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, DoubleSide, FrontSide, GLSL3, Group, M
 import { ROOT_SIZE, ROOT_X, ROOT_Z } from '../core/geo.ts';
 import type { BuildingResult } from '../data/building.worker.ts';
 import { PRECISION } from '../gfx/fullscreen.ts';
+import { AIR_GLSL, SNOW_GLSL } from '../sky/air.glsl.ts';
 import { ATMO_MEDIUM, ATMO_SURFACE } from '../sky/atmosphere.glsl.ts';
 import { OBJECT_SHADOW_GLSL } from '../sky/ObjectShadow.ts';
 import { SHADOW_GLSL } from '../sky/TerrainShadow.ts';
@@ -9,10 +10,11 @@ import { SHADOW_GLSL } from '../sky/TerrainShadow.ts';
 const VS = /* glsl */ `
 in vec3 position; in vec4 normal; in vec2 uv; in vec4 color;
 uniform mat4 viewMatrix, projectionMatrix; uniform vec3 uTile, uCam; uniform float uCurv;
-out vec3 vRel, vPos; flat out vec3 vN; out vec2 vUv; flat out vec4 vCol; flat out float vKind;
+out vec3 vRel, vPos; flat out vec3 vN; out vec2 vUv; flat out vec4 vCol; flat out float vKind; out vec4 vAir; out vec2 vGround;
 void main() {
   vec3 p = vec3(position.x + uTile.x, position.y - uCam.y, position.z + uTile.z); p.y -= dot(p.xz, p.xz) * uCurv;
   vRel = p; vPos = position; vN = normal.xyz / 127.0; vKind = normal.w; vUv = vec2(uv.x / 20.0, (uv.y - 1000.0) / 20.0); vCol = color / 255.0;
+  vAir = airAt(p, position.y); vGround = vec2(air(p.xz, 2.0).w, air(p.xz, 3.0).w);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`;
 
@@ -22,7 +24,7 @@ void main() { vec3 p = vec3(position.x + uTile.x, position.y - uCam.y, position.
 
 const FS = /* glsl */ `
 layout(location = 0) out vec4 fragColor;
-in vec3 vRel, vPos; flat in vec3 vN; in vec2 vUv; flat in vec4 vCol; flat in float vKind;
+in vec3 vRel, vPos; flat in vec3 vN; in vec2 vUv; flat in vec4 vCol; flat in float vKind; in vec4 vAir; in vec2 vGround;
 uniform sampler2D uNoise; uniform float uNight;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 vec3 satColor(vec3 b) { return max(vec3(dot(b, vec3(0.8883, 0.3373, -0.2256)), dot(b, vec3(-0.0420, 0.8010, 0.2410)), dot(b, vec3(-0.0055, -0.4084, 1.4138))), vec3(0.0015)); }
@@ -39,6 +41,7 @@ vec3 rooms(vec2 id, float seed, float fade, float w) {
   return mix(many, one, fade) * (0.35 + 1.3 * fract(seed * 7.3)) * 0.012;
 }
 void main() {
+  gAir = vAir;
   vec3 n = normalize(vN), V = normalize(-vRel); float dist = length(vRel), alt = vPos.y;
   float seed = vCol.a; vec3 sat = satColor(vCol.rgb * vCol.rgb * 0.5), alb; float glass = 0.0, ao = 1.0, tilt = 0.0; vec3 lit = vec3(0.0);
   float dirt = texture(uNoise, vPos.xz / 23.0 + vPos.y / 31.0).r;
@@ -78,8 +81,12 @@ void main() {
     float r = vUv.x / 0.32, q = vUv.y / 0.38, fr = 1.0 - smoothstep(0.25, 0.7, fwidth(r)); alb *= 1.0 + fr * (0.28 * sin(r * 6.2832) - 0.06 + 0.14 * step(0.8, fract(q)) * -1.0);
   } else if (vKind < 3.5) alb = vCol.rgb * vCol.rgb * 0.85 * (0.85 + 0.25 * dirt);
   else { alb = seed > 0.99 ? vCol.rgb * vCol.rgb : mix(vec3(0.42, 0.43, 0.44), sat * 1.2, 0.5); float r = vUv.x / 1.1, fr = 1.0 - smoothstep(0.25, 0.7, fwidth(r)); alb *= (0.8 + 0.35 * dirt) * (1.0 + fr * 0.1 * sin(r * 6.2832)); }
+  if (n.y > 0.4) {
+    alb *= mix(1.0, 0.68, vGround.x);
+    if (vGround.y < 8.0) alb = mix(alb, SNOW, snowAt(alt, vGround.y, dirt - 0.5) * smoothstep(0.4, 0.75, n.y) * 0.92);
+  }
   float sh = terrainShadow(vRel, alt) * cloudShadow(vRel) * objectShadow(vRel, n);
-  vec3 sun = sunAt(alt), E = sun * sh; float nl = max(dot(n, uSunDir), 0.0);
+  vec3 sun = sunAt(alt), E = sun * sh; float nl = max(dot(n, uSunDir), 0.0); sun *= gAir.x;
   vec3 up = skyIrradiance(vec3(0.0, 1.0, 0.0)), bounce = vec3(0.12, 0.115, 0.09) * (sun * max(uSunDir.y, 0.0) * 0.6 + up) * (0.5 - 0.5 * n.y);
   vec3 c = alb / PI * (E * nl + skyIrradiance(n) * ao + bounce * ao);
   if (glass > 0.01) {
@@ -130,7 +137,7 @@ export class Buildings {
 
   constructor(private readonly base: string, shared: Record<string, IUniform>, private readonly range: number, shadowVP: Matrix4) {
     this.uniforms = { ...shared, uTile: { value: new Vector3() } };
-    this.material = new RawShaderMaterial({ glslVersion: GLSL3, uniforms: this.uniforms, vertexShader: PRECISION + VS, fragmentShader: PRECISION + ATMO_MEDIUM + ATMO_SURFACE + SHADOW_GLSL + OBJECT_SHADOW_GLSL + FS, side: FrontSide });
+    this.material = new RawShaderMaterial({ glslVersion: GLSL3, uniforms: this.uniforms, vertexShader: PRECISION + AIR_GLSL + VS, fragmentShader: PRECISION + ATMO_MEDIUM + ATMO_SURFACE + SHADOW_GLSL + OBJECT_SHADOW_GLSL + SNOW_GLSL + FS, side: FrontSide });
     this.caster = new RawShaderMaterial({ glslVersion: GLSL3, uniforms: { uTile: this.uniforms.uTile, uCam: shared.uCam, uCurv: shared.uCurv, uShadowVP: { value: shadowVP } }, vertexShader: PRECISION + CAST_VS, fragmentShader: PRECISION + 'layout(location = 0) out vec4 o; void main() { o = vec4(1.0); }', side: DoubleSide, colorWrite: false });
   }
 

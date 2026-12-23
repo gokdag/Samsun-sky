@@ -4,6 +4,7 @@ import type { Tile, TileStore } from '../data/TileStore.ts';
 import { CELLS, keepAt, RANKS } from '../data/trees.ts';
 import { Pass, PRECISION } from '../gfx/fullscreen.ts';
 import { TileArray } from '../gfx/TileArray.ts';
+import { AIR_GLSL, SNOW_GLSL } from '../sky/air.glsl.ts';
 import { ATMO_MEDIUM, ATMO_SURFACE } from '../sky/atmosphere.glsl.ts';
 import { SHADOW_GLSL } from '../sky/TerrainShadow.ts';
 import { BAKE_FS, BAKE_VS, CANOPY_SHADOW, IMPOSTOR_CAST_FS, IMPOSTOR_CAST_VS, IMPOSTOR_COMMON, IMPOSTOR_FS, IMPOSTOR_VS, TREE_FS, TREE_VS } from './forest.glsl.ts';
@@ -84,7 +85,7 @@ export class Forest {
       uFocus: { value: shadow.focus },
     };
     this.bake(leaves, reversed);
-    const lib = PRECISION + 'precision highp usampler2D;\n' + ATMO_MEDIUM + ATMO_SURFACE + SHADOW_GLSL;
+    const lib = PRECISION + 'precision highp usampler2D;\n' + ATMO_MEDIUM + ATMO_SURFACE + SHADOW_GLSL + AIR_GLSL + SNOW_GLSL;
     const vs = (s: string) => '#define VERTEX_STAGE\n' + lib + HEIGHT_GLSL + IMPOSTOR_COMMON + s.replace('uniform sampler2D uNoise;', 'uniform sampler2D uNoise;\n' + CANOPY_SHADOW);
     this.material = new RawShaderMaterial({ glslVersion: GLSL3, uniforms: this.uniforms, vertexShader: vs(IMPOSTOR_VS), fragmentShader: lib + IMPOSTOR_FS, side: DoubleSide, alphaToCoverage: quality.samples > 0, blending: NoBlending });
     this.meshMaterial = new RawShaderMaterial({ glslVersion: GLSL3, uniforms: this.uniforms, vertexShader: vs(TREE_VS), fragmentShader: lib + TREE_FS, side: DoubleSide, alphaToCoverage: quality.samples > 0, blending: NoBlending });

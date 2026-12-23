@@ -3,7 +3,9 @@ import { apparent, type Places } from '../app/Places.ts';
 import type { HeightField } from '../world/HeightField.ts';
 import { formatLatLon, gridConvergence, worldToLonLat } from '../core/geo.ts';
 import { MapView } from './MapView.ts';
-import { SHORT_CREDIT } from './credits.ts';
+import { LIVE_CREDIT, SHORT_CREDIT } from './credits.ts';
+import { degrees, detail, skySign } from './skies.ts';
+import type { Spell } from '../weather/words.ts';
 
 export interface HudState {
   x: number;
@@ -22,6 +24,8 @@ export interface HudState {
   atEdge: boolean;
   /** Another rider in the air: bearing, distance, and whether a greeting would be answered. */
   other: { heading: number; gap: number; near: boolean } | null;
+  /** Live weather at the place below; null without. */
+  weather: Spell | null;
 }
 
 const DEG = 180 / Math.PI;
@@ -46,6 +50,7 @@ export class Hud {
   private readonly agl: HTMLElement;
   private readonly place: HTMLElement;
   private readonly sub: HTMLElement;
+  private readonly sky: HTMLElement;
   private readonly ll: HTMLElement;
   private readonly note: HTMLElement;
   private readonly toastEl: HTMLElement;
@@ -79,6 +84,7 @@ export class Hud {
     const tx = make('div', 'names', loc);
     this.place = make('strong', '', tx);
     this.sub = make('span', '', tx);
+    this.sky = make('span', 'sky', tx);
     this.ll = make('span', 'll', tx);
     this.credit = make('button', 'credit', this.el);
     this.credit.textContent = SHORT_CREDIT;
@@ -163,6 +169,10 @@ export class Hud {
       this.place.textContent = n ? n.n : sea ? t('sea') : (d ?? '—');
       this.sub.textContent = d ? (n?.n === d ? 'Samsun' : `${d}, Samsun`) : sea ? (n ? t('sea') : '') : t('outside');
       this.ll.textContent = formatLatLon(p);
+      this.sky.replaceChildren(...(s.weather ? [skySign(s.weather.kind), degrees(s.weather)] : []));
+      if (s.weather) make('span', '', this.sky).textContent = detail(s.weather);
+      const credit = s.weather ? `${SHORT_CREDIT} · ${LIVE_CREDIT}` : SHORT_CREDIT;
+      if (this.credit.textContent !== credit) this.credit.textContent = credit;
       const msg = s.atEdge ? t('edge') : s.assist > 0.55 ? t('assistOn') : '';
       this.note.textContent = msg;
       this.note.classList.toggle('on', !!msg);

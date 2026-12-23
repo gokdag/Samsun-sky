@@ -12,7 +12,7 @@ const [w, h] = size.split('x').map(Number);
 const port = 9333;
 const profile = mkdtempSync(join(tmpdir(), 'samsun-sky-'));
 spawnSync('open', ['-g', '-n', '-a', 'Google Chrome', '--args', `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, '--no-first-run', '--no-default-browser-check', '--mute-audio',
-  '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', `--window-size=${w},${h}`, '--window-position=0,40', `${URL_BASE}?quality=${quality}`]);
+  '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', `--window-size=${w},${h}`, '--window-position=0,40', `${URL_BASE}?live=0&quality=${quality}`]);
 let browser;
 for (let i = 0; i < 40 && !browser; i++) {
   browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`).catch(() => null);

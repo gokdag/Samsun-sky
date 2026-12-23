@@ -21,7 +21,7 @@ void main() {
 const FS = /* glsl */ `
 layout(location = 0) out vec4 fragColor;
 in vec3 vRel, vPos, vN; in vec4 vAux; flat in mat3 vM;
-uniform sampler2D uNoise; uniform float uOpacity;
+uniform sampler2D uNoise; uniform float uOpacity; uniform vec4 uAirHere;
 float nz(vec2 p) { return texture(uNoise, p).g; }
 float bump(vec3 p, float m) {
   if (m < 0.5) {   // wood: long fibres, a few cracks and knots
@@ -50,6 +50,7 @@ void main() {
   } else if (m < 2.5) { alb = vec3(0.029, 0.033, 0.026) * (0.75 + 0.5 * nz(vPos.xz * 2.1 + vPos.y * 1.7)) * (0.9 + 0.2 * texture(uNoise, vPos.xz * 11.0 + vPos.y * 7.0).b); alb += vec3(0.022, 0.024, 0.020) * pow(1.0 - max(dot(n, V), 0.0), 3.0); rough = 0.95; f0 = 0.02; }
   else if (m < 3.5) { alb = mix(vec3(0.16, 0.095, 0.042), vec3(0.36, 0.25, 0.12), vAux.z); rough = 0.7; }
   else { alb = vec3(0.30, 0.20, 0.09); rough = 0.3; f0 = 0.55; }                                                   // brass binding
+  gAir = uAirHere;
   float alt = uCamAlt + vRel.y, sh = terrainShadow(vRel, alt) * cloudShadow(vRel) * objectShadow(vRel, vec3(0.0));
   vec3 E = sunAt(alt) * sh; float ao = vAux.w, nl = max(dot(n, uSunDir), 0.0); if (m > 1.5 && m < 2.5) { nl = max((dot(n, uSunDir) + 0.3) / 1.3, 0.0); nl *= nl * 0.92; }   // light reaches round the nap of wool
   float nv = max(dot(n, V), 0.02);
@@ -58,7 +59,7 @@ void main() {
   vec3 tint = m > 3.5 ? vec3(1.0, 0.72, 0.36) : vec3(1.0);
   vec3 c = (alb / PI * (1.0 - F) + tint * min(D * G_ * 0.25 * F, 12.0)) * E * nl * mix(0.45, 1.0, ao);
   vec3 r = reflect(-V, n); float Fa = f0 + (max(1.0 - rough, f0) - f0) * pow(1.0 - nv, 5.0);
-  vec3 ground = vec3(0.07, 0.075, 0.05) * (sunAt(alt) * max(uSunDir.y, 0.0) + skyIrradiance(vec3(0.0, 1.0, 0.0))) / PI;
+  vec3 ground = vec3(0.07, 0.075, 0.05) * (sunAt(alt) * gAir.x * max(uSunDir.y, 0.0) + skyIrradiance(vec3(0.0, 1.0, 0.0))) / PI;
   vec3 env = mix(ground, skyRadiance(vec3(r.x, max(r.y, 0.02), r.z)), smoothstep(-0.25, 0.25, r.y));
   c += (alb / PI * (skyIrradiance(n) + ground * PI * (0.5 - 0.5 * n.y)) + tint * env * Fa * (1.0 - rough * 0.6)) * ao;
   fragColor = vec4(c, 2.0); // in front of the clouds, see Clouds.render

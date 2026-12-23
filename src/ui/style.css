@@ -58,6 +58,9 @@ body:has(.menu.on) .labels { clip-path: inset(0 0 0 min(100%, 700px)); }
 .mini canvas { width: 100%; height: 100%; display: block; }
 .names { display: grid; gap: 2px; justify-items: end; }
 .names strong { font-size: 25px; font-weight: 700; line-height: 1.05; }
+.names .sky { display: flex; align-items: center; font-size: 16px; }
+.names .sky:empty { display: none; }
+.names .sky svg { flex: none; width: 23px; height: 23px; margin-right: 6px; filter: drop-shadow(0 0 2px rgb(6 18 26 / 0.8)); }
 .names .ll { font-size: 14px; font-variant-numeric: tabular-nums; color: #e2ecef; }
 .credit { position: absolute; left: 50%; bottom: 7px; transform: translateX(-50%); pointer-events: auto; font-size: 11.5px; color: rgb(255 255 255 / 0.82); white-space: nowrap; }
 .note { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); opacity: 0; transition: opacity 0.3s; font-size: 16px; color: var(--brass); }
@@ -85,7 +88,7 @@ body:has(.menu.on) .labels { clip-path: inset(0 0 0 min(100%, 700px)); }
   .where { right: calc(max(22px, env(safe-area-inset-right)) + 110px); }
   .mini { width: 112px; height: 78px; }
   .names strong { font-size: 20px; }
-  .profile, .names .ll { display: none; }
+  .profile, .names .ll, .names .sky span { display: none; }
   .speed .big { font-size: 44px; }
   .speech { bottom: 114px; width: min(560px, 62vw); }
   .speech q { font-size: 21px; }
@@ -94,7 +97,7 @@ body:has(.menu.on) .labels { clip-path: inset(0 0 0 min(100%, 700px)); }
 /* --- start, pause and map ------------------------------------------------------------------------ */
 .menu { position: fixed; inset: 0; display: none; background: linear-gradient(90deg, rgb(11 29 40 / 0.93) 0, rgb(11 29 40 / 0.84) 520px, rgb(11 29 40 / 0) 880px); overflow: auto; }
 .menu.on { display: block; }
-.page { width: min(100%, 640px); min-height: 100%; padding: clamp(24px, 5.5vh, 60px) 30px 22px clamp(24px, 4vw, 60px); display: flex; flex-direction: column; }
+.page { width: min(100%, 660px); min-height: 100%; padding: clamp(24px, 5.5vh, 60px) 30px 22px clamp(24px, 4vw, 60px); display: flex; flex-direction: column; }
 .title h1 { margin: 0; font-size: clamp(54px, 8.4vw, 98px); font-weight: 800; line-height: 0.86; letter-spacing: -0.02em; white-space: nowrap; }
 .title p { margin: 16px 0 0; font-family: var(--serif); font-style: italic; font-size: 18px; color: var(--soft); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: clamp(16px, 3.4vh, 32px) 0; }
@@ -103,12 +106,16 @@ body:has(.menu.on) .labels { clip-path: inset(0 0 0 min(100%, 700px)); }
 .actions .primary, .card .primary { flex-basis: 100%; padding: 14px 18px 15px; background: var(--brass); color: #1d1605; border-color: var(--brass); font-weight: 750; font-size: 20px; }
 .actions .primary:hover, .card .primary:hover { background: #ffe0a0; }
 h3 { margin: 0 0 8px; font-size: 15px; font-weight: 600; color: var(--soft); }
+.over { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: 14px; }
+.over .hint { margin: 0 6px 8px 0; }
 .spots { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .spots li { border-bottom: 1px solid var(--line); }
-.spots button { width: 100%; display: grid; grid-template-columns: 184px 1fr; gap: 14px; padding: clamp(4px, 0.85vh, 8px) 6px clamp(5px, 0.95vh, 9px) 0; align-items: baseline; }
+.spots button { width: 100%; display: grid; grid-template-columns: 170px 1fr 54px; gap: 11px; padding: clamp(4px, 0.85vh, 8px) 6px clamp(5px, 0.95vh, 9px) 0; align-items: baseline; }
 .spots button:hover { background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.1)); }
 .spots b { font-weight: 700; }
 .spots span { font-size: 15px; color: var(--soft); }
+.spots i { display: flex; align-items: center; justify-content: space-between; gap: 5px; align-self: center; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
+.spots svg { flex: none; width: 21px; height: 21px; }
 footer { margin-top: auto; padding-top: 22px; display: flex; justify-content: space-between; }
 .quiet { color: var(--soft); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgb(255 255 255 / 0.3); padding: 6px 0; }
 .quiet:hover { color: #fff; }
@@ -118,6 +125,7 @@ h2 { margin: 0; font-size: 40px; font-weight: 750; line-height: 1; }
 .row { display: grid; grid-template-columns: 1fr 160px 58px; gap: 16px; align-items: center; min-height: 40px; border-bottom: 1px solid var(--line); }
 .row select { grid-column: 2 / 4; padding: 5px 8px; background: var(--ink-2); border: 1px solid var(--line); }
 .row output { text-align: right; font-variant-numeric: tabular-nums; color: var(--soft); }
+.row.idle { opacity: 0.45; }
 .row.check { grid-template-columns: 1fr auto; cursor: pointer; }
 input[type='range'] { width: 100%; accent-color: var(--brass); }
 input[type='checkbox'] { width: 20px; height: 20px; accent-color: var(--brass); }
@@ -143,6 +151,15 @@ kbd { font: 600 15px/1.2 var(--sans); padding: 2px 8px 3px; border: 1px solid rg
 .results button { width: 100%; display: flex; justify-content: space-between; gap: 12px; padding: 8px 0 9px; border-bottom: 1px solid var(--line); }
 .results button:hover b { color: var(--brass); }
 .results span, .results .none { font-size: 15px; color: var(--soft); }
+.now h3 { margin: 18px 0 0; color: var(--paper); }
+.now .hint { margin: 2px 0 8px; }
+.skies { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.skies button { width: 100%; display: grid; grid-template-columns: 24px auto 1fr 34px; gap: 9px; align-items: center; padding: 3px 0 4px; border-bottom: 1px solid var(--line); }
+.skies button:hover b { color: var(--brass); }
+.skies svg { width: 24px; height: 24px; }
+.skies span { font-size: 15px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.skies i { font-style: normal; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.hint a { color: inherit; text-underline-offset: 3px; }
 .sheet { position: relative; grid-row: 2 / 4; grid-column: 2; border: 1px solid rgb(255 255 255 / 0.7); min-height: 0; }
 .sheet canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
 .zoom { position: absolute; right: 12px; top: 12px; display: grid; gap: 6px; }
@@ -165,8 +182,11 @@ kbd { font: 600 15px/1.2 var(--sans); padding: 2px 8px 3px; border: 1px solid rg
 @media (max-width: 760px) {
   .menu { background: rgb(11 29 40 / 0.9); }
   .page { padding: 26px 20px; }
-  .spots button { grid-template-columns: 1fr; gap: 0; }
-  .section, .names .ll { display: none; }
+  .spots button { grid-template-columns: 1fr auto; gap: 0 14px; }
+  .spots i { grid-area: 1 / 2 / 3; width: 54px; }
+  .skies { display: none; } /* the map shows them */
+  .now h3 { margin-top: 10px; }
+  .section, .names .ll, .names .sky span { display: none; }
   .speed .big { font-size: 44px; }
   .mini { width: 112px; height: 78px; }
   .names strong { font-size: 20px; }

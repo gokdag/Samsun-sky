@@ -1,6 +1,6 @@
 /** Land shading: satellite colour carries hue and brightness, materials add structure below 10 m. */
 export const GROUND_GLSL = /* glsl */ `
-uniform sampler2DArray uGroundC, uGroundN;
+uniform sampler2DArray uGround;            // colours, then normals
 uniform float uBuildFar;
 const int M_GRASS = 0, M_SCRUB = 1, M_FIELD = 2, M_FOREST = 3, M_CLIFF = 4, M_SAND = 5, M_ASPHALT = 6, M_GRAVEL = 7, M_MUD = 8, M_ROCK = 9;
 // repeats per 8192 m, so that patterns stay continuous where the wrapped world coordinate jumps
@@ -8,10 +8,10 @@ float matRepeat(int m) { return m == 0 ? 3413.0 : m == 1 ? 546.0 : m == 2 ? 2048
 // colour ratio (mean 1) and tangent normal + height; two scales blended to hide the repeat
 void material(int m, vec2 p, float dist, out vec3 ratio, out vec3 nh) {
   float r = matRepeat(m) / 8192.0; vec2 u = p * r, v = vec2(5.0 * p.x + 3.0 * p.y, -3.0 * p.x + 5.0 * p.y) * floor(matRepeat(m) / 31.0) / 8192.0;
-  vec3 b = texture(uGroundC, vec3(v, float(m))).rgb, q = texture(uGroundN, vec3(v, float(m))).rgb;
+  vec3 b = texture(uGround, vec3(v, float(m))).rgb, q = texture(uGround, vec3(v, float(m + 10))).rgb;
   float k = max(clamp(dist * r / 60.0, 0.28, 0.75), smoothstep(60.0, 120.0, dist * r)); b *= b * 4.0;
   if (k < 1.0) {   // the fine scale; farther away it would average to nothing
-    vec3 a = texture(uGroundC, vec3(u, float(m))).rgb, n = texture(uGroundN, vec3(u, float(m))).rgb; a *= a * 4.0;
+    vec3 a = texture(uGround, vec3(u, float(m))).rgb, n = texture(uGround, vec3(u, float(m + 10))).rgb; a *= a * 4.0;
     b = mix(a, b, k); q = mix(n, q, k);
   }
   ratio = b; nh = vec3(q.xy * 2.0 - 1.0, q.z);
@@ -136,11 +136,27 @@ vec3 shadeGround(vec3 macro, vec3 N, vec3 V, float dist, float svf, float shadow
   }
   // damp margin along water
   if (hasDet && cls != 15) { float wet = smoothstep(-6.0, -0.3, shore) * (1.0 - smoothstep(3.0, 9.0, vTexel)); albedo *= mix(vec3(1.0), vec3(0.60, 0.61, 0.62), wet * 0.75); }
+  float wet = vGround.x, gloss = 0.0;
+  if (vGround.y < 8.0) {
+    // Snow: patches at the snow line, closed above it. It slides off cliffs, sinks between crowns and is cleared from roads.
+    float s1 = texture(uNoise, p * (23.0 / 8192.0)).r, s2 = texture(uNoise, p * (310.0 / 8192.0)).g, spread = (s1 - 0.5) * 1.6 + (s2 - 0.5) * 1.1;
+    float k = snowAt(vWorld.y, vGround.y, spread) * smoothstep(0.62, 0.84, N.y);
+    k *= hasDet && canopy > 1.0 ? mix(1.0, 0.45, smoothstep(1.0, 5.0, canopy)) : hasDet && road > 0 ? mix(1.0, 0.3, clamp(sdRoad + 0.5, 0.0, 1.0)) : hasDet && cls == 6 ? 0.7 : 0.94;
+    albedo = mix(albedo, SNOW, k); ao = mix(ao, 1.0, k * 0.7); sunSlope *= 1.0 - 0.6 * k; wet *= 1.0 - k;
+  }
+  if (wet > 0.0) {
+    // Rain fills the pores: the ground turns darker, and hard surfaces begin to mirror the sky.
+    float hard = hasDet && (cls == 15 || (road > 0 && road < 5)) ? clamp(max(sdRoad + 0.5, cls == 15 ? 1.0 : 0.0), 0.0, 1.0) : hasDet && cls == 6 ? 0.4 : 0.0;
+    albedo *= mix(1.0, mix(0.72, 0.55, hard), wet); gloss = wet * mix(0.06, 0.75, hard) * (1.0 - smoothstep(1500.0, 6000.0, dist));
+    n = normalize(mix(n, N, gloss * 0.8));
+  }
 
   vec3 E = sunAt(vWorld.y) * shadow;
   float nl = max((dot(n, uSunDir) - sunSlope * length(uSunDir.xz) * n.y) / sqrt(1.0 + sunSlope * sunSlope), 0.0);
   vec3 sky = skyIrradiance(n) * svf * ao;
-  vec3 bounce = macro * (sunAt(vWorld.y) * max(uSunDir.y, 0.0) * 0.5 + skyIrradiance(vec3(0.0, 1.0, 0.0))) * (1.0 - svf) * 0.8;
-  return albedo / PI * (E * nl + sky + bounce);
+  vec3 bounce = macro * (sunAt(vWorld.y) * gAir.x * max(uSunDir.y, 0.0) * 0.5 + skyIrradiance(vec3(0.0, 1.0, 0.0))) * (1.0 - svf) * 0.8;
+  vec3 c = albedo / PI * (E * nl + sky + bounce);
+  if (gloss > 0.0) { vec3 r = reflect(-V, n); r.y = abs(r.y) + 0.02; c += skyRadiance(normalize(r)) * (0.02 + 0.98 * pow(1.0 - max(dot(n, V), 0.0), 5.0)) * gloss * svf; }
+  return c;
 }
 `;

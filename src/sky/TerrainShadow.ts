@@ -30,7 +30,8 @@ float cloudShadow(vec3 rel) {
   vec2 p = rel.xz - uSunDir.xz / max(uSunDir.y, 0.05) * (rel.y + uCamAlt);
   vec2 u = (p - uCloudWin.xy) * uCloudWin.z + 0.5; vec2 q = abs(u - 0.5);
   float s = texture(uCloudShadow, u).r;
-  return mix(1.0, s, uCloudWin.w * (1.0 - smoothstep(0.4, 0.5, max(q.x, q.y))));
+  // beyond the map and above the low clouds the average of the region stands
+  return mix(gAir.x, s, uCloudWin.w * (1.0 - smoothstep(0.4, 0.5, max(q.x, q.y))) * (1.0 - gAir.w));
 }
 `;
 

@@ -13,7 +13,7 @@ const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/M
 const port = 9334;
 const profile = mkdtempSync(join(tmpdir(), 'samsun-sky-'));
 const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--mute-audio', '--use-angle=metal', '--enable-gpu',
-  '--ignore-gpu-blocklist', '--js-flags=--expose-gc', '--window-size=1280,720', `${URL_BASE}?quality=${quality}`], { stdio: 'ignore' });
+  '--ignore-gpu-blocklist', '--js-flags=--expose-gc', '--window-size=1280,720', `${URL_BASE}?live=0&quality=${quality}`], { stdio: 'ignore' });
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 try {
   let ws;

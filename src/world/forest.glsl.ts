@@ -72,13 +72,17 @@ vec3 leafLight(vec3 albedo, vec3 n, vec3 V, float ao, vec3 sunE, vec3 skyUp, vec
   vec3 direct = sunE * (albedo * wrap * wrap * 1.05 + through) * mix(0.35, 1.0, ao);
   return (direct + mix(skyN, skyUp, 0.35) * albedo * ao) / PI;
 }
+// snow on the upper sides of crowns
+vec3 snowy(vec3 c, vec3 n, float ao, vec3 sunE, vec3 sky, float amount) {
+  return mix(c, SNOW / PI * (sunE * max(dot(n, uSunDir), 0.0) + sky) * mix(0.45, 1.0, ao), amount * smoothstep(-0.35, 1.0, n.y) * (0.35 + 0.45 * ao));
+}
 `;
 
 export const IMPOSTOR_VS = COMMON_VS + /* glsl */ `
 in vec2 position; in uvec2 iTree;
 uniform vec4 uTile, uHgt, uCol, uDet;     // tile xz relative to camera, size | windows u, v, scale, layer
 uniform float uNear, uFar, uDetTexel; uniform float uAspect[7];
-out vec2 vUv; flat out float vLayer, vFade; flat out vec2 vYaw; flat out vec3 vAlb, vT, vS, vSunE; flat out vec3 vViewDir; out float vLit;
+out vec2 vUv; flat out float vLayer, vFade, vSnow; flat out vec2 vYaw; flat out vec3 vAlb, vT, vS, vSunE; flat out vec3 vViewDir; flat out vec4 vAir; out float vLit;
 void main() {
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   vec2 f = vec2(float(iTree.x & 65535u), float(iTree.x >> 16)) / 65535.0;
@@ -117,6 +121,7 @@ void main() {
   vAlb = leafColor(macro, rnd, fract(rnd * 13.7 + 0.31));
   float alt = ground + h * 0.6;
   vec2 slope = uHgt.w < 0.0 ? vec2(0.0) : textureLod(uSlope, vec3(((uHgt.xy + f * uHgt.z) * 256.0 + 1.5) / 259.0, uHgt.w), 0.0).xy;
+  gAir = vAir = airAt(base, alt); vSnow = snowAt(alt, air(base.xz, 3.0).w, rnd - 0.5);
   float ts = terrainShadow(base, alt) * cloudShadow(base);
   vec2 ud = uDet.xy + f * uDet.z;
   float y0 = max(0.0, h * (0.5 + (q.y / h)));
@@ -128,7 +133,7 @@ void main() {
 
 export const IMPOSTOR_FS = LEAF_LIGHT + /* glsl */ `
 layout(location = 0) out vec4 fragColor;
-in vec2 vUv; flat in float vLayer, vFade; flat in vec2 vYaw; flat in vec3 vAlb, vT, vS, vSunE; flat in vec3 vViewDir; in float vLit;
+in vec2 vUv; flat in float vLayer, vFade, vSnow; flat in vec2 vYaw; flat in vec3 vAlb, vT, vS, vSunE; flat in vec3 vViewDir; flat in vec4 vAir; in float vLit;
 uniform sampler2DArray uAtlasA, uAtlasB;
 void main() {
   vec4 a = texture(uAtlasA, vec3(vUv, vLayer));
@@ -138,7 +143,9 @@ void main() {
   if (al < 0.13) discard;
   vec4 b = texture(uAtlasB, vec3(vUv, vLayer)); vec3 m = b.xyz * 2.0 - 1.0;
   vec3 n = normalize(vec3(vYaw.x * m.x + vYaw.y * m.z, m.y, -vYaw.y * m.x + vYaw.x * m.z));
-  vec3 c = leafLight(vAlb * a.rgb * 2.0, n, vViewDir, b.a, vSunE * mix(0.12, 1.0, vLit), skyIrradiance(vec3(0.0, 1.0, 0.0)) * mix(0.55, 1.0, vLit), skyIrradiance(n));
+  gAir = vAir; vec3 sky = skyIrradiance(n);
+  vec3 c = leafLight(vAlb * a.rgb * 2.0, n, vViewDir, b.a, vSunE * mix(0.12, 1.0, vLit), skyIrradiance(vec3(0.0, 1.0, 0.0)) * mix(0.55, 1.0, vLit), sky);
+  if (vSnow > 0.0) c = snowy(c, n, b.a, vSunE * vLit, sky, vSnow);
   fragColor = vec4(c * vT + vS, al);
 }
 `;
@@ -146,7 +153,7 @@ void main() {
 export const TREE_VS = COMMON_VS + /* glsl */ `
 in vec3 position; in vec3 normal; in vec2 uv; in vec4 aux;
 in vec4 iPos; in vec4 iInfo; in vec4 iCol; in vec4 iDet;   // base xyz (camera relative), height | radius, rnd, fade, ground | colour uv + layer, slope unused | detail uv, layer, texel
-out vec2 vUv; out vec3 vN, vRel; out vec4 vAux; flat out vec3 vAlb, vT, vS, vSunE; flat out float vFade; out float vLit;
+out vec2 vUv; out vec3 vN, vRel; out vec4 vAux; flat out vec3 vAlb, vT, vS, vSunE; flat out float vFade, vSnow; flat out vec4 vAir; out float vLit;
 void main() {
   float yaw = iInfo.y * 6.2832, c = cos(yaw), s = sin(yaw);
   vec3 p = vec3(position.x * iInfo.x, position.y * iPos.w, position.z * iInfo.x);
@@ -161,6 +168,7 @@ void main() {
   vec3 macro = iCol.z < 0.0 ? vec3(0.03, 0.05, 0.02) : satColor(textureLod(uColor, vec3(iCol.xy, iCol.z), 1.0).rgb * uColorScale);
   vAlb = leafColor(macro, iInfo.y, fract(iInfo.y * 13.7 + 0.31));
   float alt = iInfo.w + iPos.w * 0.6;
+  gAir = vAir = airAt(iPos.xyz, alt); vSnow = snowAt(alt, air(iPos.xz, 3.0).w, iInfo.y - 0.5);
   vSunE = sunAt(alt) * terrainShadow(iPos.xyz, alt) * cloudShadow(iPos.xyz);
   vLit = iDet.z < 0.0 ? 1.0 : canopyShadow(iDet.xy, iDet.z, iDet.w, position.y * iPos.w + 0.8, vec2(0.0), 0.5, 9);
   airFor(gl_Position, iPos.xyz, alt, vT, vS);
@@ -169,7 +177,7 @@ void main() {
 
 export const TREE_FS = LEAF_LIGHT + LEAF_CARD + /* glsl */ `
 layout(location = 0) out vec4 fragColor;
-in vec2 vUv; in vec3 vN, vRel; in vec4 vAux; flat in vec3 vAlb, vT, vS, vSunE; flat in float vFade; in float vLit;
+in vec2 vUv; in vec3 vN, vRel; in vec4 vAux; flat in vec3 vAlb, vT, vS, vSunE; flat in float vFade, vSnow; flat in vec4 vAir; in float vLit;
 uniform sampler2D uLeaves;
 void main() {
   vec3 V = normalize(-vRel), n = normalize(vN), alb; float al = 1.0, ao = vAux.x;
@@ -179,7 +187,9 @@ void main() {
     alb = vAlb * leafTone(t); n = leafNormal(n, vRel, vUv, t.gb);
   } else alb = vec3(0.115, 0.092, 0.072) * (0.7 + 0.6 * fract(sin(floor(vUv.x * 9.0) * 12.99) * 43758.5));
   al *= vFade * smoothstep(1.2, 3.2, length(vRel)); if (al < 0.13) discard;
-  vec3 c = leafLight(alb, n, V, ao, vSunE * mix(0.1, 1.0, vLit), skyIrradiance(vec3(0.0, 1.0, 0.0)) * mix(0.55, 1.0, vLit), skyIrradiance(n));
+  gAir = vAir; vec3 sky = skyIrradiance(n);
+  vec3 c = leafLight(alb, n, V, ao, vSunE * mix(0.1, 1.0, vLit), skyIrradiance(vec3(0.0, 1.0, 0.0)) * mix(0.55, 1.0, vLit), sky);
+  if (vSnow > 0.0) c = snowy(c, n, ao, vSunE * vLit, sky, vSnow);
   fragColor = vec4(c * vT + vS, al);
 }
 `;

@@ -81,7 +81,7 @@ void main() {
 const FS = /* glsl */ `
 layout(location = 0) out vec4 fragColor;
 in vec3 vRel, vN, vPos; in vec4 vAux;
-uniform sampler2D uNoise; uniform vec3 uSunLocal;
+uniform sampler2D uNoise; uniform vec3 uSunLocal; uniform vec4 uAirHere;
 ${CAPE}
 float nz(vec2 p) { return texture(uNoise, p).g; }
 void main() {
@@ -116,6 +116,7 @@ void main() {
     vec3 low = mix(CREAM * (0.9 + 0.2 * grain), SLATE * 2.4, rim * 0.86) * (1.0 - 0.16 * line);
     alb = under ? low : top; wool = 0.8; thin = under ? 0.16 : 0.05; ao = under ? mix(0.62, 1.0, smoothstep(0.04, 0.3, s)) : 1.0;
   }
+  gAir = uAirHere;
   float alt = uCamAlt + vRel.y, sh = terrainShadow(vRel, alt) * cloudShadow(vRel) * objectShadow(vRel, vec3(0.0));
   if (m < 9.5 && uSunLocal.y > 0.05) {
     // the spread cape keeps the sun off the rider
@@ -123,7 +124,7 @@ void main() {
     sh *= 1.0 - 0.85 * smoothstep(0.62, 0.40, vPos.y) * smoothstep(lead(s) - e, lead(s) + e, q.z) * smoothstep(rear(s) + e, rear(s) - e, q.z) * smoothstep(1.0, 0.95, s);
   }
   vec3 sun = sunAt(alt), E = sun * sh; float raw = dot(n, uSunDir), nl = max(raw, 0.0), nv = max(dot(n, V), 0.03); nl = mix(nl, pow(max((raw + 0.3) / 1.3, 0.0), 2.0) * 0.92, wool);
-  vec3 up = skyIrradiance(vec3(0.0, 1.0, 0.0)), land = vec3(0.075, 0.08, 0.055) * (sun * max(uSunDir.y, 0.0) * 0.8 + up);
+  vec3 up = skyIrradiance(vec3(0.0, 1.0, 0.0)), land = vec3(0.075, 0.08, 0.055) * (sun * gAir.x * max(uSunDir.y, 0.0) * 0.8 + up);
   vec3 c = alb / PI * (E * nl * mix(0.35, 1.0, ao) + (skyIrradiance(n) + land * (0.5 - 0.5 * n.y)) * ao + sun * sh * max(-raw, 0.0) * thin);
   c += alb / PI * skyIrradiance(n) * wool * pow(1.0 - nv, 3.0) * 0.8 * ao;                       // nap of the wool against the sky
   vec3 H = normalize(uSunDir + V), tint = metal > 0.5 ? vec3(0.95, 0.52, 0.32) : vec3(f0); float a = rough * rough, a2 = a * a, nh = max(dot(n, H), 0.0), d = nh * nh * (a2 - 1.0) + 1.0, k = a * 0.5;

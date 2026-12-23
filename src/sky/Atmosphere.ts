@@ -12,7 +12,7 @@ export class Atmosphere {
   private readonly multi = target(32, 32);
   private readonly sky = target(192, 128);
   private readonly aerial = target(32 * 32, 32);
-  private readonly irr = target(16, 16);
+  private readonly irr = target(16, 18); // two rows on top hold the light on level ground
   private readonly passes: Record<'trans' | 'multi' | 'sky' | 'aerial' | 'irr', Pass>;
   private readonly inv = new Matrix4();
   private mediumKey = '';
@@ -36,6 +36,7 @@ export class Atmosphere {
       uInvRes: { value: new Vector2(1, 1) },
       uInvViewProj: { value: this.inv },
       uGroundAlbedo: { value: new Vector3(0.09, 0.1, 0.06) },
+      uShade: { value: new Vector2(1, 0) },
     };
     this.uniforms = u;
     const pick = (...k: string[]) => Object.fromEntries(k.map((n) => [n, u[n]]));
@@ -104,16 +105,17 @@ void main() {
         ATMO_MEDIUM +
           ATMO_LOOKUP +
           /* glsl */ `
-uniform vec3 uSunDir, uSunE; uniform float uCamAlt; uniform mat4 uInvViewProj;
+uniform vec3 uSunDir, uSunE; uniform float uCamAlt; uniform mat4 uInvViewProj; uniform vec2 uShade;   // light in the air below clouds, greyness
 void main() {
   float x = vUv.x * 32.0, slice = floor(x); vec2 uv = vec2(fract(x), vUv.y);
   vec4 q = uInvViewProj * vec4(uv * 2.0 - 1.0, 0.5, 1.0); vec3 dir = normalize(q.xyz / q.w), T;
   float w = (slice + 0.5) / 32.0, len = w * w * 220.0, r = Rg + max(uCamAlt, 1.0) * 1e-3;
   float g = raySphere(r, dir.y, Rg - 0.2);
   if (g > 0.0) len = min(len, g);
-  fragColor = vec4(march(vec3(0.0, r, 0.0), dir, uSunDir, len, 6.0 + slice * 0.75, 0.4, T).rgb * uSunE, 1.0);
+  vec3 L = march(vec3(0.0, r, 0.0), dir, uSunDir, len, 6.0 + slice * 0.75, 0.4, T).rgb * uSunE;
+  fragColor = vec4(mix(L, vec3(dot(L, vec3(0.25, 0.6, 0.15))), uShade.y) * uShade.x, 1.0);
 }`,
-        pick(...M, 'uTransmittance', 'uMulti', 'uSunDir', 'uSunE', 'uCamAlt', 'uInvViewProj'),
+        pick(...M, 'uTransmittance', 'uMulti', 'uSunDir', 'uSunE', 'uCamAlt', 'uInvViewProj', 'uShade'),
       ),
       irr: new Pass(
         ATMO_MEDIUM +
@@ -137,7 +139,7 @@ void main() {
   }
   up *= 2.0 * PI / N; E *= 2.0 * PI / N;
   vec3 sunE = uSunE * texture(uTransmittance, transUv(Rg + 0.001, uSunDir.y)).rgb * max(uSunDir.y, 0.0);
-  fragColor = vec4(E + (0.5 - 0.5 * n.y) * uGroundAlbedo * (sunE + up), 1.0);
+  fragColor = vec4(gl_FragCoord.y > 16.0 ? sunE + up : E + (0.5 - 0.5 * n.y) * uGroundAlbedo * (sunE + up), 1.0);
 }`,
         pick(...M, 'uTransmittance', 'uSkyView', 'uSunDir', 'uSunE', 'uGroundAlbedo', 'uCamAlt'),
       ),

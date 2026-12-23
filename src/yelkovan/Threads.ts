@@ -22,7 +22,7 @@ void main() {
 }`;
 const FS = /* glsl */ `
 layout(location = 0) out vec4 fragColor;
-in vec3 vRel; in float vSide, vA;
+in vec3 vRel; in float vSide, vA; uniform vec4 uAirHere;
 #ifdef OVER
 uniform sampler2D uDepth;
 #endif
@@ -31,8 +31,9 @@ void main() {
   if (gl_FragCoord.z < texelFetch(uDepth, ivec2(gl_FragCoord.xy), 0).r) discard;      // reversed depth: larger is nearer
 #endif
   float e = 1.0 - vSide * vSide, a = vA * e * e; if (a < 0.002) discard;
+  gAir = uAirHere;
   float alt = uCamAlt + vRel.y, c = dot(normalize(vRel), uSunDir);
-  vec3 light = sunAt(alt) * (0.16 + 0.42 * pow(max(c, 0.0), 8.0)) + skyIrradiance(vec3(0.0, 1.0, 0.0)) * 0.30;
+  vec3 light = sunAt(alt) * gAir.x * (0.16 + 0.42 * pow(max(c, 0.0), 8.0)) + skyIrradiance(vec3(0.0, 1.0, 0.0)) * 0.30;
   fragColor = vec4(applyAir(light, vRel, alt), a);
 }`;
 

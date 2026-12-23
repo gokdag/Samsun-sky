@@ -15,6 +15,30 @@ const alongside = (page: Page) => page.evaluate(() => {
 const ready = (page: Page) => page.waitForFunction(() => globalThis.__sky.app.meeting.companion.figure, null, { timeout: 20_000 });
 const mood = (page: Page) => page.evaluate(() => globalThis.__sky.app.meeting.yelkovan.mood);
 
+test('nobody sees Yelkovan being prepared, not even when the visits are switched on in flight', async ({ sky }) => {
+  await sky.page.addInitScript(() => localStorage.setItem('samsun-sky', JSON.stringify({ guest: false })));
+  await sky.takeOff();
+  const r = await sky.page.evaluate(async () => {
+    const { app } = globalThis.__sky;
+    const { scene, overlay } = app.engine;
+    const before = new Set([...scene.children, ...overlay.children]);
+    const early = !!app.meeting.companion.figure;
+    app.set('guest', true);
+    let made = false;
+    void app.meeting.companion.prepare().then(() => (made = true));
+    let [pictures, seen] = [0, 0];
+    while (!made) {
+      await new Promise(requestAnimationFrame);
+      pictures++;
+      if ([...scene.children, ...overlay.children].some((o) => o.visible && !before.has(o))) seen++;
+    }
+    return { early, pictures, seen };
+  });
+  expect(r.early).toBe(false);
+  expect(r.pictures, 'it takes a while').toBeGreaterThan(3);
+  expect(r.seen, 'pictures with something unfinished in them').toBe(0);
+});
+
 test('Yelkovan flies past, answers a greeting close by, and is remembered', async ({ sky }) => {
   const { page } = sky;
   await sky.takeOff('samsun', 'yelkovan');

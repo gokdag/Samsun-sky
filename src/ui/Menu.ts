@@ -1,11 +1,15 @@
 import { h } from './dom.ts';
 import { CREDITS, LEGAL } from './credits.ts';
 import { MapView } from './MapView.ts';
-import { getLang, num, t, type Lang } from '../app/strings.ts';
+import { clock, getLang, num, t, type Lang } from '../app/strings.ts';
 import type { Settings } from '../app/settings.ts';
 import type { Place, Places } from '../app/Places.ts';
 import { SPOTS, type Spot } from '../app/spots.ts';
-import { formatLatLon, worldToLonLat } from '../core/geo.ts';
+import { formatLatLon, lonLatToWorld, worldToLonLat } from '../core/geo.ts';
+import type { State } from '../weather/Live.ts';
+import { STATIONS } from '../weather/places.ts';
+import type { Spell } from '../weather/words.ts';
+import { degrees, skySign, wording } from './skies.ts';
 
 export type Page = 'start' | 'map' | 'settings' | 'controls' | 'sources';
 
@@ -21,7 +25,12 @@ export interface MenuHost {
   tour(): void;
   rider(): { x: number; z: number; heading: number };
   ground(x: number, z: number): number;
+  /** Live weather: where it stands, the moment it is from, and what it is like at a place. */
+  weather(): { state: State; time: number | null; at: ((x: number, z: number) => Spell) | null };
 }
+
+/** Belongs wherever live weather is shown: Open-Meteo asks for a link next to the data. */
+const weatherBy = () => h('p.hint', {}, h('a', { href: 'https://open-meteo.com/', target: '_blank', rel: 'noreferrer' }, 'Weather data by Open-Meteo.com'), ', MET Norway, EUMETSAT');
 
 /** Start and pause screen. The landscape stays visible to the right of the sheet. */
 export class Menu {
@@ -33,6 +42,8 @@ export class Menu {
   private mapState = { x: 0, z: 0, scale: 160 };
   private pick: { x: number; z: number; name: string } | null = null;
   private stopMap: (() => void) | null = null;
+  /** Brings what the open page says about the weather up to date. */
+  private refresh: (() => void) | null = null;
 
   constructor(private readonly host: MenuHost) {
     this.el.append(this.body);
@@ -54,8 +65,14 @@ export class Menu {
     if (this.flown || page !== 'start') this.body.querySelector<HTMLElement>('[data-focus]')?.focus({ preventScroll: true });
   }
 
+  /** The live weather has changed. */
+  weatherChanged(): void {
+    this.refresh?.();
+  }
+
   hide(): void {
     this.el.classList.remove('on');
+    this.refresh = null;
     this.stopMap?.();
     this.stopMap = null;
   }
@@ -63,6 +80,7 @@ export class Menu {
   render(): void {
     this.stopMap?.();
     this.stopMap = null;
+    this.refresh = null;
     this.el.dataset.page = this.page;
     this.el.setAttribute('aria-label', this.page === 'start' ? 'Samsun Sky' : t(this.page));
     const pages: Record<Page, () => Node[]> = { start: () => this.start(), map: () => this.mapPage(), settings: () => this.settingsPage(), controls: () => this.controlsPage(), sources: () => this.sourcesPage() };
@@ -80,9 +98,22 @@ export class Menu {
   private start(): Node[] {
     const lang = getLang();
     const list = h('ol.spots', { 'aria-label': t('departure') });
-    for (const s of SPOTS) {
-      list.append(h('li', {}, h('button', { onclick: () => this.host.spot(s) }, h('b', {}, s.name[lang]), h('span', {}, s.text[lang]))));
-    }
+    const skies = SPOTS.map((s) => {
+      const sky = h('i');
+      list.append(h('li', {}, h('button', { onclick: () => this.host.spot(s) }, h('b', {}, s.name[lang]), h('span', {}, s.text[lang]), sky)));
+      return { sky, ...lonLatToWorld(s.lon, s.lat) };
+    });
+    const by = weatherBy();
+    this.refresh = () => {
+      const { at } = this.host.weather();
+      by.hidden = !at;
+      for (const { sky, x, z } of skies) {
+        const w = at?.(x, z);
+        sky.title = w ? wording(w) : '';
+        sky.replaceChildren(...(w ? [skySign(w.kind), degrees(w)] : []));
+      }
+    };
+    this.refresh();
     const other: Lang = lang === 'tr' ? 'en' : 'tr';
     return [
       h('div.title', {}, h('h1', {}, 'Samsun Sky'), h('p', {}, t('tagline'))),
@@ -92,7 +123,7 @@ export class Menu {
         h('button', { onclick: this.go('map') }, t('map')),
         h('button', { onclick: this.go('settings') }, t('settings')),
         h('button', { onclick: this.go('controls') }, t('controls'))),
-      h('h3', {}, t('departure')),
+      h('div.over', {}, h('h3', {}, t('departure')), by),
       list,
       h('footer', {},
         h('button.quiet', { onclick: this.go('sources') }, t('sources')),
@@ -110,9 +141,10 @@ export class Menu {
         this.host.set(key, Number(i.value));
         out.textContent = show(Number(i.value));
       });
-      return h('label.row', {}, h('span', {}, label), i, out);
+      return { row: h('label.row', {}, h('span', {}, label), i, out), i };
     };
-    const check = (key: 'invert' | 'assist' | 'labels' | 'broom' | 'film' | 'dynamic' | 'guest', label: string) => {
+    const slider = (...a: Parameters<typeof range>) => range(...a).row;
+    const check = (key: 'live' | 'invert' | 'assist' | 'labels' | 'broom' | 'film' | 'dynamic' | 'guest', label: string) => {
       const i = h('input', { type: 'checkbox', checked: s[key] });
       i.addEventListener('change', () => this.host.set(key, i.checked));
       return h('label.row.check', {}, h('span', {}, label), i);
@@ -128,17 +160,28 @@ export class Menu {
     };
     const pct = (v: number) => `% ${Math.round(v * 100)}`;
     const p2 = (v: number) => (getLang() === 'tr' ? pct(v) : `${Math.round(v * 100)}%`);
-    const clock = (v: number) => `${String(Math.floor(v)).padStart(2, '0')}:${String(Math.round((v % 1) * 60) % 60).padStart(2, '0')}`;
+    const hour = (v: number) => `${String(Math.floor(v)).padStart(2, '0')}:${String(Math.round((v % 1) * 60) % 60).padStart(2, '0')}`;
+    const clouds = range('clouds', t('clouds'), 0, 0.8, 0.01, (v) => p2(v / 0.8));
+    const news = h('p.hint', { role: 'status' });
+    this.refresh = () => {
+      const { state, time } = this.host.weather();
+      news.textContent = state === 'live' && time ? t('liveOn').replace('{time}', clock(time)) : t(({ off: 'liveOff', wait: 'liveWait', none: 'liveNone', live: 'liveWait' } as const)[state]);
+      clouds.i.disabled = state === 'live';
+      clouds.row.classList.toggle('idle', state === 'live');
+    };
+    this.refresh();
     return [
       this.head(t('settings')),
       h('div.form', {},
-        range('hour', t('time'), 5.5, 20.75, 0.25, clock),
-        range('clouds', t('clouds'), 0, 0.8, 0.01, (v) => p2(v / 0.8)),
-        range('fov', t('fov'), 50, 90, 1, (v) => `${v}°`),
-        range('tilt', t('tilt'), 0, 1, 0.02, p2),
-        range('sway', t('sway'), 0, 1, 0.05, p2),
-        range('sensitivity', t('sensitivity'), 0.2, 3, 0.05, (v) => num(v, 2)),
-        range('volume', t('volume'), 0, 1, 0.05, p2),
+        slider('hour', t('time'), 5.5, 20.75, 0.25, hour),
+        check('live', t('live')),
+        news,
+        clouds.row,
+        slider('fov', t('fov'), 50, 90, 1, (v) => `${v}°`),
+        slider('tilt', t('tilt'), 0, 1, 0.02, p2),
+        slider('sway', t('sway'), 0, 1, 0.05, p2),
+        slider('sensitivity', t('sensitivity'), 0.2, 3, 0.05, (v) => num(v, 2)),
+        slider('volume', t('volume'), 0, 1, 0.05, p2),
         check('assist', t('assist')),
         check('labels', t('labels')),
         check('broom', t('broom')),
@@ -174,6 +217,8 @@ export class Menu {
     const results = h('ul.results');
     const input = h('input', { type: 'search', placeholder: t('search'), 'aria-label': t('search'), 'data-focus': '', autocomplete: 'off' });
     const card = h('div.card');
+    // before anything is searched for: the weather in every district
+    const now = h('div.now');
     const r = host.rider();
     const b = host.places.data.bounds;
     const st = this.mapState;
@@ -193,6 +238,7 @@ export class Menu {
     const kind = (p: Place) => (p.k === 'place' ? (host.places.district(p.x, p.z) ?? '') : `${t(p.k)}${p.k === 'peak' ? `, ${num(p.ele ?? p.y)} m` : ''}`);
     input.addEventListener('input', () => {
       const hits = host.places.search(input.value);
+      now.hidden = !!input.value.trim();
       results.replaceChildren(...(hits.length || !input.value.trim() ? hits.map((p) => h('li', {}, h('button', { onclick: () => {
         st.x = p.x;
         st.z = p.z;
@@ -206,11 +252,12 @@ export class Menu {
       if (e.key === 'Enter') results.querySelector('button')?.click();
     });
     const size = () => ({ w: canvas.clientWidth, h: canvas.clientHeight });
+    let far = 260;
     const zoom = (f: number, px?: number, py?: number) => {
       const { w, h: hh } = size();
       const qx = (px ?? w / 2) - w / 2;
       const qy = (py ?? hh / 2) - hh / 2;
-      const s2 = Math.min(260, Math.max(9, st.scale * f));
+      const s2 = Math.min(far, Math.max(9, st.scale * f));
       st.x += qx * (st.scale - s2);
       st.z += qy * (st.scale - s2);
       st.scale = s2;
@@ -262,6 +309,25 @@ export class Menu {
       else if (e.key === '-') zoom(1.25);
       else if (e.key === 'Enter') choose(st.x, st.z);
     });
+    this.refresh = () => {
+      const { time, at } = host.weather();
+      dirty = true;
+      if (!at || !time) return now.replaceChildren();
+      const tr = new Intl.Collator('tr');
+      const rows = STATIONS.flatMap((p) => (p.district ? [{ ...p, name: p.district }] : [])).sort((a, c) => tr.compare(a.name, c.name)).map((p) => {
+        const s = at(p.x, p.z);
+        return h('li', {}, h('button', { title: wording(s), onclick: () => {
+          st.x = p.x;
+          st.z = p.z;
+          choose(p.x, p.z, p.name);
+        } }, skySign(s.kind), h('b', {}, p.name), h('span', {}, t('skies')[s.kind]), h('i', {}, degrees(s))));
+      });
+      now.replaceChildren(
+        h('h3', {}, t('liveMap').replace('{time}', clock(time))),
+        weatherBy(),
+        h('ul.skies', {}, ...rows));
+    };
+    this.refresh();
     let fitted = false;
     let frame = 0;
     const paint = () => {
@@ -270,8 +336,10 @@ export class Menu {
       if (!w) return;
       if (!fitted) {
         fitted = true;
-        st.scale = Math.min(260, Math.max((b[2] - b[0]) / (w - 40), (b[3] - b[1]) / (hh - 40)));
-        st.x = (b[0] + b[2]) / 2;
+        // names stand to the right of their places, so that side needs more room
+        st.scale = Math.max((b[2] - b[0]) / (w - 100), (b[3] - b[1]) / (hh - 40));
+        far = Math.max(far, st.scale);
+        st.x = (b[0] + b[2]) / 2 + 30 * st.scale;
         st.z = (b[1] + b[3]) / 2;
       }
       const d = Math.min(2, devicePixelRatio || 1);
@@ -304,7 +372,7 @@ export class Menu {
     this.stopMap = () => cancelAnimationFrame(frame);
     return [
       this.head(t('map')),
-      h('div.finder', {}, input, results),
+      h('div.finder', {}, input, results, now),
       h('div.sheet', {}, canvas, h('div.zoom', {}, h('button', { 'aria-label': '+', onclick: () => zoom(0.7) }, '+'), h('button', { 'aria-label': '−', onclick: () => zoom(1.43) }, '−'))),
       card,
     ];

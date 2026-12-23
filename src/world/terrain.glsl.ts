@@ -34,6 +34,9 @@ out vec3 vWorld;                  // xz: world modulo 8192 m, y: elevation
 out vec2 vUvH, vUvC, vUvD;
 flat out vec4 vLayer;             // height, colour, detail layer, node level
 flat out float vTexel, vUvPerM;
+out vec4 vAir;                    // light under the clouds
+out vec2 vGround;                 // wetness, snow line in km
+//AIR
 void main() {
   vec2 g = position.xy;
   float cell = iNode.z / PATCH;
@@ -77,6 +80,7 @@ void main() {
   }
   float drop = dot(xz, xz) * uCurv;
   vRel = vec3(xz.x, h - uCam.y - drop, xz.y);
+  vAir = airAt(vRel, h); vGround = vec2(air(xz, 2.0).w, air(xz, 3.0).w);
   vWorld = vec3(uCamMod.x + xz.x, h, uCamMod.y + xz.y);
   vUvH = uv; vUvC = iCol.xy + q * iCol.z; vUvD = iDet.xy + q * iDet.z;
   vLayer = vec4(iHgt.w, iCol.w, iDet.w, iNode.w); vTexel = iAux.w; vUvPerM = iCol.z / iNode.z;
@@ -88,7 +92,7 @@ void main() {
 export const TERRAIN_FS = /* glsl */ `
 layout(location = 0) out vec4 fragColor;
 in vec3 vRel; in vec3 vWorld; in vec2 vUvH, vUvC, vUvD;
-flat in vec4 vLayer; flat in float vTexel, vUvPerM;
+flat in vec4 vLayer; flat in float vTexel, vUvPerM; in vec4 vAir; in vec2 vGround;
 uniform sampler2DArray uSlope, uColor;
 uniform sampler2DArray uDetail;
 uniform float uColorScale, uTreeFar, uDebug;
@@ -112,6 +116,7 @@ vec3 colorCubic(vec2 uv, float layer) {
 }
 
 void main() {
+  gAir = vAir;
   float dist = length(vRel);
   vec3 V = -vRel / dist;
   vec3 slope = texture(uSlope, vec3((vUvH * 256.0 + 1.5) / 259.0, vLayer.x)).xyz;

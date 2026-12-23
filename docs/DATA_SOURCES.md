@@ -2,7 +2,7 @@
 
 Everything in the world comes from open data that can be downloaded without an account or key. This page lists what was actually integrated, what was only used for checking, and what was considered and left out.
 
-Downloaded on 22 December 2026 by `pipeline/fetch.py`. Raw files stay in `data-cache/`, which is not needed to run the app.
+Downloaded on 22 December 2026 by `pipeline/fetch.py`. Raw files stay in `data-cache/`, which is not needed to run the app. The [live weather](#live-weather) is the exception: the app itself fetches it while it runs.
 
 ## In the world
 
@@ -39,6 +39,47 @@ All datasets were changed: reprojected to EPSG:5256, resampled, cleaned and comb
 
 The shipped tiles contain material derived from OpenStreetMap and Overture (roads, streams, quays, names, buildings). If you publish the tiles, you must offer them, or the pipeline that makes them, under the ODbL. Pictures and films made with the app are produced works: they need the credit but not the share-alike licence.
 
+## Live weather
+
+The app asks these services itself, straight from the browser. They need no account and no key.
+
+| Service | What comes from it | How current | Licence |
+|---|---|---|---|
+| [Open-Meteo](https://open-meteo.com/en/docs) | calculated weather at 35 places: temperature, humidity, rain, snow, three storeys of clouds, sight, wind, lying snow | for the current quarter of an hour | [CC BY 4.0](https://open-meteo.com/en/licence); the free service is for [non-commercial use](https://open-meteo.com/en/terms) |
+| [EUMETView](https://view.eumetsat.int) of EUMETSAT | cloud mask and height of the cloud tops from Meteosat, as coloured maps | every 15 minutes, 20 to 35 minutes old on arrival | [CC BY 4.0](https://www-cdn.eumetsat.int/files/2026-01/45173%20-%20Data_Policy.pdf) |
+| [MET Norway](https://api.met.no/weatherapi/tafmetar/1.0/documentation) | reports (METAR) of the airports Samsun-Çarşamba, Merzifon, Sinop, Tokat and Ordu-Giresun | every half hour to hour, at Sinop and Tokat by day only | [NLOD 2.0 and CC BY 4.0](https://api.met.no/doc/License) |
+
+One refresh counts as about 56 of the 10,000 calls a day that Open-Meteo allows. A page that is visible around the clock needs about half of them.
+
+The requests contain nothing but the fixed coordinates of the 35 places and the box around the province. There are no cookies and no identifiers. As with any website, the services see the internet address of the computer and the address of the page; MET Norway [keeps a log](https://api.met.no/doc/TermsOfService). With "Live weather" switched off, the app asks none of them.
+
+### How close it comes
+
+The merged weather was made again for 119 moments between 8 and 23 December 2026, each time only from what was known at that moment, and compared with the next reports of the five airports (434 in all).
+
+| | Model alone | All three sources, at the airports | The same for a place without an airport |
+|---|---|---|---|
+| Low clouds: mean error of the covered share | 0.14 | 0.08 | 0.13 |
+| More or less than 60 % covered: right | 85 % | 93 % | 88 % |
+| Rain or snow, 63 cases: seen | 44 | 55 | 44 |
+| False alarms | 27 | 21 | 30 |
+| Sight: wrong by a factor of | 1.19 | 1.11 | 1.18 |
+| Temperature: mean error | 2.0° | 1.2° | 2.0° |
+| Wind: mean error | 2.6 m/s | 2.0 m/s | 2.6 m/s |
+| Base of the low clouds: mean error | 331 m | 166 m | 318 m |
+
+For the last column each airport was left out in turn and judged by the others, which are about 100 km away. There only the clouds get better, mostly thanks to the satellite; everything else is as good as the model. Close to Samsun-Çarşamba airport the weather is therefore much more reliable than in Vezirköprü.
+
+What this does not show: the rule for the satellite was chosen on the same days, so other days may come out a little worse. High clouds could not be checked, because the airports do not report them. Only December was tested, not the thunderstorms of summer.
+
+### Required notices for the weather
+
+- Weather data by [Open-Meteo.com](https://open-meteo.com/). The app shows this link wherever a page lists the weather, and names all three services at the lower edge of the picture in flight.
+- Data from MET Norway.
+- Contains modified EUMETSAT Meteosat products 2026.
+
+The recorded weather of the tests comes from the same services, except the airport reports, which are from the [Aviation Weather Center](https://aviationweather.gov) of the US National Weather Service ([origin of each file](../tests/fixtures/weather/README.md)). The older reports behind the accuracy checks are from the [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/) and the Aviation Weather Center; they are not part of the project.
+
 ## Only for checking
 
 | Data | Checked against it |
@@ -61,8 +102,10 @@ GEDTM30 was itself made from Copernicus DEM and ALOS World 3D with satellite lid
 | JRC GHSL building height | the download service was not available |
 | OpenAerialMap | no images of the province |
 | EMODnet Bathymetry 2022 | downloaded, but depth is not visible from the air here, so it is not used |
+| Weather stations of the Turkish State Meteorological Service (MGM) | the data is [sold through MEVBİS](https://mgm.gov.tr/site/urunler.aspx); no documented free interface was found |
+| Rain picture of EUMETView | of its 53 warnings 44 were false, and it saw 9 of 21 rainy moments |
 
-A sub-metre aerial image with a licence for local storage was not found. It would be the single largest improvement: colour below 10 m is currently generic.
+A sub-metre aerial image with a licence for local storage was not found. It would be the single largest improvement: colour below 10 m is currently generic. For the weather it would be measurements from stations in the districts.
 
 ## Software
 
@@ -76,4 +119,4 @@ A sub-metre aerial image with a licence for local storage was not found. It woul
 
 ## Sound
 
-The wind in the app is filtered noise. The music of the film is original: `tools/score.py` composes and synthesises it from scratch. No samples or recordings are used.
+Wind, rain and thunder in the app are filtered noise. The music of the film is original: `tools/score.py` composes and synthesises it from scratch. No samples or recordings are used.

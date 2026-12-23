@@ -1,11 +1,13 @@
 # Architecture
 
-SAMSUN SKY has two halves. A Python pipeline turns open geodata into a compact tiled world once. A TypeScript app streams that world into the browser and lets you fly through it. There is no server logic and no API key: the app reads static files.
+SAMSUN SKY has two halves. A Python pipeline turns open geodata into a compact tiled world once. A TypeScript app streams that world into the browser and lets you fly through it. There is no server logic and no API key: the app reads static files, and the weather of the moment from three public services if it can reach them.
 
 ```
 open data ──► pipeline/ ──► public/data ──► src/data (workers) ──► GPU arrays ──► src/world, src/sky ──► screen
                                    │                                    │
                                    └──► tests/geo, pipeline/validate    └──► src/flight (same heights) ──► camera
+
+weather services ──► src/weather (worker) ──► weather map ──► src/sky ──► light, clouds, rain, wind, sound
 ```
 
 The picture and the physics read the same elevation tiles with the same interpolation. What you see is what you can hit.
@@ -92,8 +94,34 @@ Missing tiles never leave holes: a patch shows the best ancestor that is present
 - **Atmosphere** follows Hillaire 2020, with look-up tables for transmittance, multiple scattering, sky and haze. The sun is placed with the NOAA equations for the date of the satellite image and the chosen hour.
 - **Mountain shadows** come from a sweep over the height field: ten passes find the highest line of sight towards the sun for a thousand steps. A near window (20 km) and a far one (164 km) are nested.
 - **Tree and building shadows** use two sun-aligned depth maps around the rider.
-- **Clouds** are ray-marched at reduced resolution and accumulated over time. They are plausible July cumulus, not measured weather, and form more readily over real relief. The broom, the hands and Yelkovan mark their pixels with an alpha of 2. The clouds are carried on a little way behind their edges, so that nothing moving close by leaves a hole in them.
-- **Exposure** follows the light, then adapts slowly to what the rider actually sees.
+- **Clouds** are ray-marched at reduced resolution and accumulated over time. Their cover, base and top come from the weather map, their shapes are invented. Without live weather they are plausible July cumulus that form more readily over real relief. `tools/cover.mjs` checks that a wanted cover is also drawn: counted in the shadows on the ground it is met exactly by low clouds, and to within 0.04 by middle ones. The broom, the hands and Yelkovan mark their pixels with an alpha of 2. The clouds are carried on a little way behind their edges, so that nothing moving close by leaves a hole in them.
+- **Light under clouds** comes from their thickness (two-stream solution for droplets): below, between and above the storeys it differs. Every surface receives the share of direct sun and the glow of the cloud base that belong to its own place, so a sunlit valley can lie behind a dark one.
+- **Exposure** follows the light, then adapts slowly to what the rider actually sees. It makes up for only part of what clouds take away: a rainy day stays a dark day.
+
+## Weather (`src/weather/`)
+
+One map describes the air over the region: 76 × 54 cells of 4 km with 17 values each, among them the cover of three storeys of clouds, base and top of the low ones, rain, melting level, haze, wind, temperature and snow line. Everything that depends on the weather reads this map: shaders, instruments, sound. The fair weather without live data is such a map, too.
+
+| File | Task |
+|---|---|
+| `places.ts` | the 35 places asked for: 17 district centres and 18 points between them, on the mountains and over the sea |
+| `meteo.ts`, `satellite.ts`, `airport.ts` | each asks one service and reads its answer |
+| `collect.ts`, `weather.worker.ts` | ask all of them at the same time, in a worker of their own, and make do with what answers |
+| `field.ts` | one map from the three sources |
+| `Live.ts` | when to ask, how long an answer counts, and what is kept for the next visit |
+| `words.ts` | "light rain", "partly cloudy" for the instruments and the map |
+| `Precipitation.ts`, `Lightning.ts` | drops and flakes around the rider, flashes inside the clouds |
+| `../sky/Air.ts` | the map on its way from one weather to the next, painted into a texture for the shaders |
+
+The three sources complement each other:
+
+- **The model** (Open-Meteo) knows all values everywhere, but calculated ones. Between the places they are interpolated. Cloud bases are taken above the ground, because the ground lies at different heights.
+- **The satellite** sees where there are clouds and how high they reach. Where it sees closed clouds with low tops, the low storey is closed. Where it sees none, the model keeps its clouds: in all ten such cases of the test period the airports reported them as well. Its slanted view is undone with the height of the clouds.
+- **The airports** report what really was in the sky. What they report beyond the model also counts around them, less with distance (25 to 60 km) and with age (one to six hours). How far and how long was derived from three months of reports.
+
+The sources do not say how thick the clouds are, unless the satellite sees low tops; rain and thunder make them deep. Shape and place of the single cloud are invented, and so are time and place of a flash. The flashes are kept gentle, with at least four seconds between them, and stay away for people who have asked their system for less motion.
+
+The app asks when it starts and then every 15 to 18 minutes while the page is visible. After a failure it tries again in 2, 5 and then every 15 minutes. A new weather takes a minute and a half to replace the old one in flight. The last one is kept in the browser, so that a reload shows it at once. After two hours without news the rider's own clouds return.
 
 ## Flight (`src/flight/`)
 
@@ -116,7 +144,7 @@ Another rider who drops by on rare occasions. The figure is an original design, 
 | File | Task |
 |---|---|
 | `Yelkovan.ts` | the mind, without rendering or DOM: sweeps past, flies ahead, dodges, grows trusting, greets, leaves |
-| `model.ts`, `model.worker.ts` | body, cape, broom and the rider's open hand, meshed from distance functions in a worker, behind the loading screen |
+| `model.ts`, `model.worker.ts` | body, cape, broom and the rider's open hand, meshed from distance functions in a worker while the app starts, and never drawn before they are complete |
 | `Figure.ts`, `Threads.ts` | joints, wing beat, cloth and face in the shader; the two threads of vapour behind the cape |
 | `Companion.ts` | places both in the scene and has the GPU prepare them before the first visit |
 
@@ -149,23 +177,25 @@ The demo film is rendered by the running app, picture by picture, with a fixed t
 
 | Command | What it covers |
 |---|---|
-| `npm run test:unit` | flight model, coordinates, camera, route, place search, tree placement, frame pacing, resolution control, Yelkovan |
+| `npm run test:unit` | flight model, coordinates, camera, route, place search, tree placement, frame pacing, resolution control, weather, light under clouds, Yelkovan |
 | `npm run test:geo` | the shipped tiles: peaks, reservoirs, rivers, deltas, coast, districts, tour clearance |
-| `npm run test:e2e` | the app in Chrome: start at any hour, keyboard, mouse, gamepad and touch, terrain and wall contact, menus, streaming, light, skylines, recovery from a lost graphics context, the greeting |
-| `node tools/webkit.mjs` | the running app in Safari's engine, on a Mac: controls with real mouse and key events, sound, tour, top speed, overload, the greeting |
+| `npm run test:e2e` | the app in Chrome: start at any hour, keyboard, mouse, gamepad and touch, terrain and wall contact, menus, streaming, light, skylines, recovery from a lost graphics context, live weather, the greeting |
+| `node tools/webkit.mjs` | the running app in Safari's engine, on a Mac: controls with real mouse and key events, sound, tour, top speed, overload, the greeting, seven kinds of weather. With `live` it asks the real services once |
 
-`tests/world.ts` reads the packed tiles with the app's own decoder. No test of the landscape uses mock geography. The tests for tree placement, frame pacing, resolution control and Yelkovan use small synthetic inputs. For Yelkovan, simulated riders with a slow, unsteady hand fly the whole chase: those who only push harder must lose, those who cut the corners must win in about half a minute, and a beginner who keeps at it must win as well. In the browser tests, any error in the console fails the test, including draw calls that the graphics driver refuses.
+`tests/world.ts` reads the packed tiles with the app's own decoder. No test of the landscape uses mock geography. The weather tests replay a recorded moment, 16 December 2026 at 12:00 UTC, with rain on the coast, snow in the mountains and an open sky behind them. The tests for tree placement, frame pacing, resolution control and Yelkovan use small synthetic inputs. For Yelkovan, simulated riders with a slow, unsteady hand fly the whole chase: those who only push harder must lose, those who cut the corners must win in about half a minute, and a beginner who keeps at it must win as well. In the browser tests, any error in the console fails the test, including draw calls that the graphics driver refuses.
 
 The measuring tools in `tools/` are described in [PERFORMANCE.md](PERFORMANCE.md).
 
 ## Why not a ready-made globe
 
-Cesium, Mapbox and Google's 3D tiles would have been quicker to start with, but they need keys or accounts, forbid local caching, or arrive with baked-in light. A province is small enough to ship as 600 MB of static files. Owning the whole chain gives one height source for picture and physics, relightable colour, trees at measured positions, and a build that keeps working offline.
+Cesium, Mapbox and Google's 3D tiles would have been quicker to start with, but they need keys or accounts, forbid local caching, or arrive with baked-in light. A province is small enough to ship as 600 MB of static files. Owning the whole chain gives one height source for picture and physics, relightable colour, trees at measured positions, and a build that keeps working offline, apart from the live weather.
 
 ## Known limits
 
 - Elevation posts are 20 m apart and the source model is about 30 m. Cliffs such as the Şahinkaya Canyon are softer than in reality, and rock structure below that size is generic.
 - Satellite colour is 10 m. Below that, texture comes from generic materials.
 - Building heights are estimates for all but a few hundred buildings.
+- Away from the airports the live weather is mostly calculated, and a shower can be missed or invented ([figures](DATA_SOURCES.md#live-weather)). Shapes of clouds, their thickness and flashes of lightning are never measured.
+- Season and sun stay those of 28 July, whatever the weather. The wind does not push the broom.
 - Beyond a margin of a few kilometres around the province the land continues at coarser resolution, without trees, roads or houses.
 - The app needs WebGL 2 with float render targets. It was tested on one Mac, in Chrome and in Safari's engine. The second test runs in a window of its own, not in Safari itself, and leaves out full screen. Firefox, Windows and Linux were not tested. Touch control and phone layouts were tested with Chrome's device emulation, gamepad control with a simulated gamepad, neither on a real device.

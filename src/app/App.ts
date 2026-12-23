@@ -10,7 +10,12 @@ import { WorldEnv } from '../flight/WorldEnv.ts';
 import { Autopilot } from '../cinematic/Autopilot.ts';
 import { tourRoute } from '../cinematic/tour.ts';
 import { GpuTimer } from '../gfx/GpuTimer.ts';
+import { Rain } from '../audio/Rain.ts';
 import { Wind } from '../audio/Wind.ts';
+import { Live } from '../weather/Live.ts';
+import { stamp } from '../weather/collect.ts';
+import { Precipitation } from '../weather/Precipitation.ts';
+import { spell, type Spell } from '../weather/words.ts';
 import { Hud } from '../ui/Hud.ts';
 import { Labels } from '../ui/Labels.ts';
 import { MapView } from '../ui/MapView.ts';
@@ -39,6 +44,8 @@ export class App implements MenuHost, MeetingHost, Recoverable {
   readonly labels: Labels;
   readonly menu: Menu;
   readonly wind = new Wind();
+  readonly rain = new Rain(this.wind);
+  readonly live: Live;
   readonly meeting: Meeting;
   readonly timer: GpuTimer;
   mode: Mode = 'menu';
@@ -83,6 +90,13 @@ export class App implements MenuHost, MeetingHost, Recoverable {
     this.hud.credit.addEventListener('click', () => this.openMenu('sources'));
     this.hud.mapButton.addEventListener('click', () => this.openMenu('map'));
     this.hud.el.append(this.buttons);
+    this.live = new Live(engine);
+    this.live.still = () => !this.started || this.busy || (this.mode === 'menu' && this.menu.flown);
+    this.live.onChange = () => {
+      this.map.weather = this.weather().at;
+      this.menu.weatherChanged();
+    };
+    engine.lightning.onFlash = (distance) => this.rain.thunder(distance);
     const relock = () => setTimeout(() => this.mode === 'fly' && !document.pointerLockElement && this.controls.lock(), 250);
     document.addEventListener('pointerlockchange', () => {
       if (document.pointerLockElement || this.mode !== 'fly' || !this.started || this.busy) return;
@@ -99,11 +113,14 @@ export class App implements MenuHost, MeetingHost, Recoverable {
       if (document.hidden) this.wind.suspend();
     });
     this.apply();
+    const look = () => this.live.tick(!document.hidden && !this.halted);
+    look(); // behind the loading screen
+    setInterval(look, 1000);
   }
 
   static async create(canvas: HTMLCanvasElement, base: string, override: Partial<Settings> & { size?: [number, number]; pixelRatio?: number } = {}): Promise<App> {
     const { size, pixelRatio, ...own } = override;
-    const settings = { ...loadSettings(), ...own };
+    const settings = loadSettings(own);
     setLang(settings.lang);
     let app: App | null = null;
     watchContext(canvas, () => app);
@@ -140,8 +157,8 @@ export class App implements MenuHost, MeetingHost, Recoverable {
     const s = this.settings;
     setLang(s.lang);
     this.engine.date = dateAt(s.hour);
-    this.engine.clouds.settings.coverage = s.clouds;
-    this.engine.clouds.enabled = s.clouds > 0.01;
+    this.engine.air.fair = s.clouds;
+    this.live.on = s.live;
     this.rig.settings.fov = s.fov;
     this.rig.settings.tilt = s.tilt;
     this.rig.settings.sway = s.sway;
@@ -209,6 +226,11 @@ export class App implements MenuHost, MeetingHost, Recoverable {
 
   ground(x: number, z: number): number {
     return this.engine.heights.height(x, z);
+  }
+
+  weather(): { state: Live['state']; time: number | null; at: ((x: number, z: number) => Spell) | null } {
+    const { state, now, field } = this.live;
+    return { state, time: now && stamp(now), at: field && ((x, z) => spell(field.at(x, z), Math.max(0, this.ground(x, z)))) };
   }
 
   rider(): { x: number; z: number; heading: number } {
@@ -419,9 +441,11 @@ export class App implements MenuHost, MeetingHost, Recoverable {
     if (hudUp && this.hud.said) this.labels.reserved.push(this.hud.said);
     this.labels.update(e.camera, e.position, w, hh);
     if (hudUp) {
-      this.hud.update({ x: s.x, y: s.y, z: s.z, heading: s.heading, viewHeading: v.heading, pitch: v.pitch, hfov: 2 * Math.atan(Math.tan((v.fov * RAD) / 2) * e.camera.aspect), speed: f.info.speed, target: s.target, climb: s.vy, agl: f.info.agl, assist: f.info.assist, atEdge: f.info.atEdge, other });
+      this.hud.update({ x: s.x, y: s.y, z: s.z, heading: s.heading, viewHeading: v.heading, pitch: v.pitch, hfov: 2 * Math.atan(Math.tan((v.fov * RAD) / 2) * e.camera.aspect), speed: f.info.speed, target: s.target, climb: s.vy, agl: f.info.agl, assist: f.info.assist, atEdge: f.info.atEdge, other, weather: this.live.field && spell(this.live.field.at(s.x, s.z), s.y - f.info.agl) });
     }
     this.wind.update(f.info.speed, Math.sin(e.time * 0.7) * 0.5 + Math.sin(e.time * 1.9) * 0.3, this.mode !== 'menu' && !this.busy);
+    const { air, position: p } = e;
+    this.rain.update(p.y > air.here.melt ? 0 : Precipitation.rate(air, p.y), f.info.speed);
   }
 
   /** Trade a little sharpness for smooth motion when the computer cannot keep up. */
@@ -446,7 +470,8 @@ export class App implements MenuHost, MeetingHost, Recoverable {
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
-    this.meeting.prepare(); // behind the loading screen
+    // behind the loading screen, one after the other
+    void this.engine.warm([], [this.engine.precipitation.mesh]).finally(() => this.meeting.prepare());
     if (back) await this.teleport(back.x, back.z, back.agl, back.heading, back.speed);
     else await this.teleport(p.x, p.z, start.agl, start.heading * RAD, start.speed);
     this.started = true;

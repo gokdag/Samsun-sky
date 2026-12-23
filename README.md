@@ -24,7 +24,7 @@ npm run build && npm run preview
 
 The build ends up in `dist/` as plain files (about 620 MB), which any web server can host.
 
-The landscape (12,034 tiles, about 600 MB) is already in `public/data`. The app needs no API key and loads nothing from other servers.
+The landscape (12,034 tiles, about 600 MB) is already in `public/data`. The app needs no API key. Only the live weather comes from other servers. Without a connection everything else works as usual.
 
 ## Controls
 
@@ -46,7 +46,18 @@ The landscape (12,034 tiles, about 600 MB) is already in `public/data`. The app 
 | Photo, fullscreen, sound | `P`, `F`, `N` | |
 | Menu, help | `Esc`, `F1` | Start |
 
-Click the view to steer with the mouse. Keys are read by position, so Turkish Q and F layouts work too. On touch screens, drag to steer and use the buttons on the screen. On a gamepad, button A also starts the flight. The menu holds take-off places, time, clouds, graphics quality and language (Turkish or English).
+Click the view to steer with the mouse. Keys are read by position, so Turkish Q and F layouts work too. On touch screens, drag to steer and use the buttons on the screen. On a gamepad, button A also starts the flight. The menu holds take-off places, time, live weather or clouds of your choice, graphics quality and language (Turkish or English).
+
+## Live weather
+
+Clouds, rain, snow, fog, wind and light follow the weather over Samsun at this moment, district by district. It can rain in Çarşamba and snow in Ladik while the sun comes out over Havza. The instruments name the weather below you, the start page that of the take-off places, and the map that of all 17 districts.
+
+- Three open sources are combined: values calculated for 35 places ([Open-Meteo](https://open-meteo.com/)), cloud pictures of the Meteosat satellites ([EUMETSAT](https://view.eumetsat.int/)) and the reports of five airports in and around the province (through [MET Norway](https://api.met.no/)). The pictures are about half an hour old, the reports up to an hour. Nothing older than two hours is used.
+- The app asks again every quarter of an hour, as long as its page is visible. If nobody answers, you fly under clouds of your own choice, and the app keeps trying.
+- To choose the clouds yourself, switch off "Live weather" in the settings. To fly without it just once, open http://localhost:5188/?live=0. Either way the app then contacts no other server.
+- The time of day remains your choice, and the land keeps the summer of the satellite image. Snow therefore lies on trees in full leaf. The wind drives clouds, rain and waves, but does not push the broom.
+
+How close this comes to what the airports report is in [Data sources](docs/DATA_SOURCES.md#live-weather). Open-Meteo is free for non-commercial use only.
 
 ## Yelkovan
 
@@ -64,7 +75,7 @@ To meet Yelkovan right away, open http://localhost:5188/?yelkovan. That brings o
 npm test
 ```
 
-This runs the unit tests, the geography tests on the shipped tiles, and the browser tests. The browser tests need Google Chrome and start the app by themselves. `npm run test:unit`, `npm run test:geo` and `npm run test:e2e` run one group each.
+This runs the unit tests, the geography tests on the shipped tiles, and the browser tests. The browser tests need Google Chrome and start the app by themselves. They use recorded weather and ask none of the services. `npm run test:unit`, `npm run test:geo` and `npm run test:e2e` run one group each.
 
 On a Mac with the Xcode command line tools, this tries the running app in Safari's engine, with real mouse and key events in an invisible window:
 
@@ -99,4 +110,4 @@ The OpenStreetMap extract is always the newest one, so a rebuilt landscape diffe
 
 ## Licences
 
-The map data has several licences that require attribution, and the parts derived from OpenStreetMap and Overture Maps are under the ODbL. The app lists all sources in its menu. Before you publish the app or the video, read [Data sources and licences](docs/DATA_SOURCES.md).
+The map data has several licences that require attribution, and the parts derived from OpenStreetMap and Overture Maps are under the ODbL. The live weather needs attribution as well, and the free service of Open-Meteo is for non-commercial use. The app lists all sources in its menu. Before you publish the app or the video, read [Data sources and licences](docs/DATA_SOURCES.md).

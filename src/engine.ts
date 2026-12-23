@@ -5,6 +5,7 @@ import { TileStore, type Manifest } from './data/TileStore.ts';
 import { makeNoiseTexture } from './gfx/noise.ts';
 import { makeWaveTexture } from './gfx/waves.ts';
 import { Post } from './gfx/Post.ts';
+import { Air } from './sky/Air.ts';
 import { Atmosphere } from './sky/Atmosphere.ts';
 import { Clouds } from './sky/Clouds.ts';
 import { createSky } from './sky/Sky.ts';
@@ -15,6 +16,8 @@ import { Buildings } from './world/Buildings.ts';
 import { HeightField } from './world/HeightField.ts';
 import { loadGround } from './world/ground.ts';
 import { Broom } from './flight/Broom.ts';
+import { Lightning } from './weather/Lightning.ts';
+import { Precipitation } from './weather/Precipitation.ts';
 import { Forest } from './world/Forest.ts';
 import { Terrain } from './world/Terrain.ts';
 import { Undergrowth } from './world/Undergrowth.ts';
@@ -41,6 +44,9 @@ export class Engine {
   readonly terrain: Terrain;
   readonly heights: HeightField;
   readonly atmosphere: Atmosphere;
+  /** Clouds, rain, haze, wind and snow over the region. */
+  readonly air = new Air(0.36);
+  readonly lightning = new Lightning();
   readonly shadow: TerrainShadow;
   readonly post: Post;
   readonly forest: Forest;
@@ -49,6 +55,7 @@ export class Engine {
   readonly objects: ObjectShadow;
   readonly clouds: Clouds;
   readonly broom: Broom;
+  readonly precipitation: Precipitation;
   private readonly forward = new Vector3();
   readonly shared: Record<string, IUniform>;
   readonly reversed: boolean;
@@ -72,15 +79,17 @@ export class Engine {
   private readonly frustum = new Frustum();
   private readonly m = new Matrix4();
   private sunKey = '';
+  /** Light of the sun on level ground and of the open sky. */
+  private daylight: [number, number] = [6, 1.5];
+  /** How much further the eye opens because of the clouds. */
+  private gloom = 1;
 
   static async create(o: EngineOptions): Promise<Engine> {
     const res = await fetch(`${o.base}manifest.json`);
     if (!res.ok) throw new Error(`World data is missing (${res.status}). Run: npm run data`);
     const manifest = (await res.json()) as Manifest;
     const e = new Engine(o, manifest);
-    const g = await loadGround(o.base, e.quality.anisotropy);
-    e.terrain.uniforms.uGroundC.value = g.color;
-    e.terrain.uniforms.uGroundN.value = g.normal;
+    e.terrain.uniforms.uGround.value = await loadGround(o.base, e.quality.anisotropy);
     await e.buildings.init();
     return e;
   }
@@ -106,6 +115,8 @@ export class Engine {
       ...this.atmosphere.uniforms,
       ...this.shadow.uniforms,
       ...this.objects.uniforms,
+      ...this.air.uniforms,
+      ...this.lightning.uniforms,
       uNight: { value: 0 },
       uNoise: { value: makeNoiseTexture(512) },
       uWaves: { value: makeWaveTexture() },
@@ -113,16 +124,14 @@ export class Engine {
       uWind: { value: new Vector2(0.55, 0.35) },
       uCloudShadow: { value: white },
       uCloudWin: { value: new Vector4(0, 0, 1e-5, 0) },
-      uCirrus: { value: 0.8 },
       uCirrusTex: { value: null },
-      uGroundC: { value: null },
-      uGroundN: { value: null },
+      uGround: { value: null },
     };
     this.terrain = new Terrain(this.store, this.shared);
     this.shared.uCam = this.terrain.uniforms.uCam;
     this.shared.uCurv = this.terrain.uniforms.uCurv;
     this.scene.add(this.terrain.mesh);
-    this.clouds = new Clouds(r, this.shared, { steps: this.quality.cloudSteps, scale: this.quality.cloudScale }, this.shadow.far.height.texture, this.shadow.uniforms.uShadowWinF as IUniform<Vector4>);
+    this.clouds = new Clouds(r, this.shared, this.air, { steps: this.quality.cloudSteps, scale: this.quality.cloudScale }, this.shadow.far.height.texture, this.shadow.uniforms.uShadowWinF as IUniform<Vector4>);
     this.shared.uCloudShadow.value = this.clouds.shadowTexture;
     this.shared.uCirrusTex.value = this.clouds.cirrusTexture;
     const sky = createSky(this.shared, this.reversed);
@@ -141,6 +150,8 @@ export class Engine {
     this.broom = new Broom(this.shared);
     this.broom.group.visible = false;
     this.scene.add(this.broom.group);
+    this.precipitation = new Precipitation(this.shared, this.quality.drops);
+    this.overlay.add(this.precipitation.mesh);
     this.post = new Post(r);
     this.camera.rotation.order = 'YXZ';
     this.resize();
@@ -215,14 +226,35 @@ export class Engine {
     const airmass = 1 / Math.max(0.03, Math.sin(Math.max(el, 0.001)) + 0.15 * (((Math.max(el, 0) * 180) / Math.PI + 3.885) ** -1.253));
     const direct = 12 * Math.exp(-0.2 * Math.min(airmass, 30)) * Math.max(0, Math.sin(el));
     const diffuse = 1.9 * Math.max(0.02, Math.min(1, (el + 0.09) / 0.5));
-    this.autoExposure = 4.3 / (direct + diffuse) ** 0.82;
+    this.daylight = [direct, diffuse];
+  }
+
+  /** What the weather does to light and wind where the rider is. */
+  private weather(dt: number): void {
+    const { air } = this;
+    air.update(dt, this.position, this.atmosphere.sunDir.y);
+    this.lightning.update(dt, this.position, air);
+    const [direct, diffuse] = this.daylight;
+    const { sun, over, glow } = air.light;
+    const light = direct * sun + diffuse * (1 - over) + (direct + diffuse) * over * glow;
+    // the eye makes up for only part of what clouds take away: a rainy day stays a dark day
+    this.gloom = ((direct + diffuse) / light) ** 0.6;
+    this.autoExposure = (4.3 / (direct + diffuse) ** 0.82) * this.gloom;
+    // the air below clouds is lit by them and not by the sun
+    (this.atmosphere.uniforms.uShade.value as Vector2).set(1 - over + over * Math.min(1, light / (direct + diffuse)), over * 0.25);
+    // Slope of the waves after Cox and Munk (1954): 0.65 is a breeze of 5 m/s.
+    const { windE, windN } = air.here;
+    const speed = Math.hypot(windE, windN);
+    const k = Math.max(0.02, (Math.sqrt((0.003 + 0.00512 * speed) / 0.0286) - 0.55) / 0.7) / Math.max(speed, 0.1);
+    (this.shared.uWind.value as Vector2).set(windE * k, -windN * k);
   }
 
   private adapt(dt: number): void {
     const l = this.post.luminance;
     if (this.frameId % (this.syncAdaptation ? 4 : 10) === 0) this.post.measure(this.syncAdaptation);
     if (l <= 0) return;
-    const goal = Math.min(1.75, Math.max(0.78, (0.135 / (l * this.autoExposure)) ** 0.55));
+    // Under closed clouds it opens less, or the sky would burn out over dark woods; and it closes further where the sun gets through.
+    const goal = Math.min(1.75 - 0.6 * this.air.light.over, Math.max(0.78 / this.gloom ** 0.8, (0.135 / (l * this.autoExposure)) ** 0.55));
     this.adaptation += (goal - this.adaptation) * (1 - Math.exp(-dt / (goal > this.adaptation ? 1.1 : 0.7)));
   }
 
@@ -244,6 +276,7 @@ export class Engine {
     this.time += dt;
     this.frameId++;
     this.updateSun();
+    this.weather(dt);
     cam.position.set(0, 0, 0);
     cam.updateMatrixWorld(true);
     this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
@@ -269,8 +302,9 @@ export class Engine {
       this.forest.prepareShadow(x, z, rad);
       this.buildings.prepareShadow(x, z, rad);
     });
-    this.clouds.prepare(p, this.time, this.atmosphere.sunDir.y);
+    this.clouds.prepare(p, this.time, dt, this.atmosphere.sunDir.y);
     this.broom.update(dt);
+    this.precipitation.update(dt, p, this.air, this.depth);
     for (const f of this.onRender) f(dt);
     r.setRenderTarget(this.target);
     r.clear(true, true, false);

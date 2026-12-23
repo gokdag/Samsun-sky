@@ -7,7 +7,7 @@
  */
 export const WATER_GLSL = /* glsl */ `
 uniform float uTime;
-uniform vec2 uWind;               // wind direction * strength (0..1)
+uniform vec2 uWind;               // wind direction * strength (0.65 in a light breeze of 5 m/s)
 uniform sampler2D uWaves;         // slope x, slope z, slope x^2 + z^2 (all biased), height
 const float WAVE_S = 0.6;         // slope range of the texture
 
@@ -37,7 +37,7 @@ vec2 waveSlope(vec2 p, float energy, vec2 flow, out float variance) {
 }
 vec3 shadeWater(vec3 rel, vec3 world, vec3 body, float energy, vec2 flow, float shadow, float foam) {
   float dist = length(rel); vec3 V = -rel / dist; float var_;
-  vec2 sl = waveSlope(world.xz, energy, flow, var_);
+  vec2 sl = waveSlope(world.xz, energy, flow, var_); var_ += vGround.x * 0.004;                          // drops roughen the surface
   // waves seen at a grazing angle hide their far sides: lean the mean normal to the viewer
   vec3 N = normalize(vec3(-sl.x, 1.0, -sl.y)); float g = dot(N, V);
   if (g < 0.03) N = normalize(N + V * (0.03 - g));
