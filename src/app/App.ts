@@ -207,7 +207,7 @@ export class App implements MenuHost, MeetingHost, MatchHost, Recoverable {
     let calm = 0;
     while (performance.now() - from < 20000 && calm < 3) {
       await new Promise((r) => setTimeout(r, 40));
-      const left = this.engine.store.remaining + (this.engine.buildings.idle && this.engine.structures.idle ? 0 : 1) + (this.matchday.settled(x, z) ? 0 : 1);
+      const left = this.engine.store.remaining + (this.engine.buildings.idle && this.engine.structures.idle && this.engine.monuments.settled(x, z) ? 0 : 1) + (this.matchday.settled(x, z) ? 0 : 1);
       most = Math.max(most, left);
       this.bar.style.setProperty('--p', String(1 - left / most));
       calm = left === 0 ? calm + 1 : 0;

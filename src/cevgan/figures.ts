@@ -1,4 +1,5 @@
 /** Reads the players made by pipeline/match/build.py. Pure: runs in a worker, and in Node for the tests. */
+import { unpack, type Entry } from '../data/pack.ts';
 
 export interface Person {
   name: string;
@@ -54,7 +55,6 @@ export interface Figures {
   ball: Skin[];
 }
 
-type Kind = 'i16' | 'u16' | 'i8' | 'u8';
 interface Meta {
   unit: number;
   crook: number;
@@ -63,34 +63,7 @@ interface Meta {
   people: Person[];
   expressions: string[];
   cloth: Record<string, [number, number]>;
-  arrays: Record<string, [Kind, number, number, number]>;
-}
-
-/** The arrays of a file written by Pack in pipeline/match/build.py. */
-function unpack<M extends { arrays: Meta['arrays'] }>(buf: ArrayBuffer) {
-  const size = new DataView(buf).getUint32(0, true);
-  const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, size))) as M;
-  const base = 4 + size;
-
-  /** Columns of differences, low bytes before high ones -> rows. */
-  const wide = (name: string): Int16Array => {
-    const [, width, at, n] = meta.arrays[name];
-    const b = new Uint8Array(buf, base + at, n * 2);
-    const out = new Int16Array(n);
-    const rows = n / width;
-    let v = 0;
-    for (let c = 0, k = 0; c < width; c++) for (let r = 0; r < rows; r++, k++) out[r * width + c] = v = (v + (b[k] | (b[n + k] << 8))) << 16 >> 16;
-    return out;
-  };
-  const bytes = (name: string): Uint8Array => {
-    const [, width, at, n] = meta.arrays[name];
-    const b = new Uint8Array(buf, base + at, n);
-    const out = new Uint8Array(n);
-    const rows = n / width;
-    for (let c = 0, k = 0; c < width; c++) for (let r = 0; r < rows; r++, k++) out[r * width + c] = b[k];
-    return out;
-  };
-  return { meta, wide, bytes, small: (name: string) => new Int8Array(bytes(name).buffer), index: (name: string) => new Uint16Array(wide(name).buffer) };
+  arrays: Record<string, Entry>;
 }
 
 /** The spectators made by pipeline/match/crowd.py: a man, what makes him a woman, and hats; in two grades. */

@@ -7,6 +7,7 @@ import pickle
 from scipy.interpolate import PchipInterpolator
 
 from parts import *
+from monument import pier
 
 TAU = 2 * math.pi
 
@@ -453,29 +454,20 @@ def animals():
 
 
 # Landing pier -----------------------------------------------------------------------------------------------------------------
-def figure(kind):
-    """A standing or walking man in a long coat, 1.85 m, looking north; for statues."""
-    b, P = F.bone, lambda s, u, f: (s, u, -f); st = (.0, .2, .3)[kind % 3]; sw = (.02, .16, .24)[kind % 3]
-    q = [b(P(.09, .95, 0), P(.1, .5, st * .7), .1, .075), b(P(.1, .5, st * .7), P(.1, .08, st), .075, .055), b(P(.1, .05, st - .03), P(.1, .05, st + .17), .055, .045), b(P(-.09, .95, 0), P(-.1, .5, -st * .4), .1, .075), b(P(-.1, .5, -st * .4), P(-.1, .08, -st), .075, .055), b(P(-.1, .05, -st - .03), P(-.1, .05, -st + .17), .055, .045),
-         b(P(0, 1.0, 0), P(0, .66, 0), .175, .235 if kind != 4 else .16), b(P(0, 1.05, 0), P(0, 1.4, .02), .165, .18), b(P(-.17, 1.43, 0), P(.17, 1.43, 0), .085, .085), b(P(0, 1.48, .01), P(0, 1.6, .02), .06, .055), F.egg(P(0, 1.69, .03), (.078, .115, .095))]
-    for s in (-1, 1): q += [b(P(s * .235, 1.42, 0), P(s * .275, 1.16, -s * sw), .062, .052), b(P(s * .275, 1.16, -s * sw), P(s * .25, .92, -s * sw * .2 + .1), .05, .042)]
-    q += [b(P(0, 1.77, .02), P(0, 1.88, .02), .092, .078)] if kind % 2 == 0 else [F.brick(P(0, 1.8, .02), (.1, .035, .11), .03), b(P(0, 1.775, .1), P(0, 1.765, .15), .05, .03)]
-    return sculpt(F.join(q, .035), (-.42, -.03, -.55), (.42, 2.0, .5), .05, "BRONZE", (112, 94, 74), fine=True)
-
-
 def iskele(W):
-    """Tütün İskelesi, where the Bandırma's passengers landed on 19 May 1919: outline from the map, bronze figures of Mustafa Kemal Atatürk and 18 companions coming
-    ashore (press).  Height of the deck, railing and the figures' places on it are assumed."""
-    c0 = own.outline(497859601); q = np.array([c0[0], c0[1], c0[2], c0[3]]); c, w, d, h = frame4(q); a = math.radians(h); u = np.array([math.sin(a), -math.cos(a)])
+    """Tütün İskelesi, where the Bandırma's passengers landed on 19 May 1919: outline from the map, painted life-size figures of Mustafa Kemal Atatürk and 18 companions
+    coming ashore (press).  Height of the deck and railing are assumed; the figures and their arrangement are our own (monument/pier.py)."""
+    c0 = own.outline(497859601); q = np.array([c0[0], c0[1], c0[2], c0[3]]); c, w, d, h = frame4(q); w, d = round(w / .04) * .04, round(d / .04) * .04; a = math.radians(h); u = np.array([math.sin(a), -math.cos(a)])
     if u[0] < 0: h, u = h + 180, -u                                                                                                # local north looks out to sea
     e0, e1 = float(ground(*(c - u * d / 2))), float(ground(*(c + u * d / 2))); y = max(float(ground(*(c + u * s + np.array([-u[1], u[0]]) * v))) for s in np.arange(-d / 2, d / 2, 1) for v in np.linspace(-w / 2, w / 2, 7)) + .26; m = Mesh(); m.box(-w / 2, w / 2, -.22, 0, -d / 2, d / 2 + 6, "WOOD", W1); m.box(-w / 2 - .06, w / 2 + .06, -.5, -.2, -d / 2 - .06, d / 2 + 6, "WOOD", W3, skip="u")
     for z in np.arange(-d / 2 + .6, d / 2 + 5, 3.4):
         for x in (-w / 2 + .3, 0, w / 2 - .3): m.cyl(x, z, .17, -y - 3.5, -.2, "WOOD", W3, 8, cap=False)
     for x in (-w / 2 + .1, w / 2 - .1): rail(m, [(x, 0, -d / 2 + .1), (x, 0, d / 2)], 1.0, (np.sign(x), 0, 0))
     m.face([(-w / 2, 0, d / 2 + 6), (w / 2, 0, d / 2 + 6), (w / 2, -1.1, d / 2 + 13), (-w / 2, -1.1, d / 2 + 13)], "WOOD", UP, W1); [m.face([(s * w / 2, 0, d / 2 + 6), (s * w / 2, -1.1, d / 2 + 13), (s * w / 2, -1.6, d / 2 + 6)], "WOOD", (s, 0, 0), W3) for s in (-1, 1)]          # ramp to the shore
-    rail(m, [(-w / 2 + .1, 0, -d / 2 + .1), (w / 2 - .1, 0, -d / 2 + .1)], 1.0, (0, 0, -1)); m.solid(0, 3, w / 2, d / 2 + 3, -.5, .02); f = [figure(k) for k in range(5)]; r = np.random.default_rng(19)
-    m.put(f[2], 0, 0, 4.6, 180, 1.12); m.solid(0, 4.6, .35, .35, 0, 2.1)
-    for k in range(18): x, z = (k % 3 - 1) * 1.45 + r.normal() * .16 + (.5 if k // 3 % 2 else 0), 2.2 - (k // 3) * 1.75 + r.normal() * .2; m.put(f[(k * 2 + k // 3) % 5], x, 0, z, 180 + r.normal() * 14, 1.03 + .05 * r.random())
+    rail(m, [(-w / 2 + .1, 0, -d / 2 + .1), (w / 2 - .1, 0, -d / 2 + .1)], 1.0, (0, 0, -1)); m.solid(0, 3, w / 2, d / 2 + 3, -.5, .02)
+    for _, _, ahead, left, _, _ in pier.PEOPLE:
+        x, z = left, pier.START + ahead; m.solid(x, z, .32, .32, 0, 1.9); contact(m, x, z, .40, lambda q: 0 * q, "WOOD", W1, lambda x, z: (x + w / 2, -(z + d / 2)))
+    t = math.radians(h); movers["monuments"] = [dict(files=[["pier-pasha", "painted"], ["bandirma-head", "painted", pier.HIS], ["pier", "painted"], ["pier-heads", "painted"]], at=[round(float(q), 3) for q in (c[0] - math.sin(t) * pier.START, y, c[1] + math.cos(t) * pier.START)], heading=round((h + 180) % 360, 2), shadow=3072, flood=.012, floor=[.20, .15, .10])]
     for z in np.arange(-d / 2 + 3, d / 2, 7.5): [m.tube([(x, 0, z), (x, 3.4, z)], .05, "STEEL", (46, 48, 50), 8) or m.lamp(x, 3.5, z, (1, .84, .6), size=.9) for x in (-w / 2 + .25, w / 2 - .25)]
     W.put(m.flood(), c[0], y, c[1], h); W.paved.append((Polygon(own.outline(1550731882)), 15))                                     # İstiklal Meydanı
 

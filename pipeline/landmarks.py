@@ -8,6 +8,7 @@ import json, os, pickle, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from parts import *
 import parts, sites
+from monument import lamps as lights
 
 
 # Kavak ----------------------------------------------------------------------------------------------------------------------
@@ -25,6 +26,57 @@ def kavak(W):
 
 
 # Bandirma -------------------------------------------------------------------------------------------------------------------
+def cowl(m, x, y, z, r, h, col=(214, 182, 112), inside=(150, 44, 36)):
+    """Ventilator with a bell mouth that looks ahead (-z), h metres high to the middle of the mouth."""
+    a = np.concatenate([[0, 0], np.linspace(0, math.pi / 2, 9)]); b = 1.35 * r; up = np.concatenate([[y, y + h - b], y + h - b + b * np.sin(a[2:])]); back = np.concatenate([[z, z], z - b * (1 - np.cos(a[2:]))])
+    up = np.append(up, [y + h, y + h]); back = np.append(back, [z - b - .35 * r, z - b - .6 * r]); a = np.append(a, [math.pi / 2] * 2); R = r * np.concatenate([[1, 1], np.linspace(1, 1.35, 9), [1.75, 2.0]]); w = np.linspace(0, 2 * math.pi, 19)[:-1]
+    ring = lambda i, q, d=0.0: np.stack([x + q * np.cos(w), up[i] + q * np.sin(w) * np.sin(a[i]), back[i] + d + q * np.sin(w) * np.cos(a[i])], 1)
+    m.skin(np.array([ring(i, R[i]) for i in range(len(a))]), "SIGN", col, fine=True); m.tube([(x, y + .02, z), (x, y + .06, z)], 1.25 * r, "SIGN", col, 18, fine=True)
+    g = [ring(len(a) - 1, R[-1]), ring(len(a) - 1, R[-1] * .97, .01), ring(len(a) - 2, R[-2] * .95), ring(len(a) - 3, R[-3] * .9, .1 * r)]
+    for A, B in zip(g[:-1], g[1:]): m.add(np.concatenate([A, B]), None, [t for i in range(18) for t in ((i, (i + 1) % 18, 18 + i), ((i + 1) % 18, 18 + (i + 1) % 18, 18 + i))], "SIGN", None, inside, fine=True)
+    m.add(np.concatenate([[g[-1].mean(0)], g[-1]]), (0, 0, -1), [(0, i + 1, (i + 1) % 18 + 1) for i in range(18)], "SIGN", None, (40, 22, 20), fine=True)
+
+
+def turned(m, q, y, z, kind, col, n, **k):
+    """A body of revolution round an axis from port to starboard through (y, z): q holds (x, radius) from its inner to its outer end."""
+    q = sorted(q, key=lambda e: e[0]) if q[0][0] <= q[-1][0] else q[::-1]; g = Mesh().lathe([(r, x) for x, r in q], 0, 0, n, kind, col, **k)
+    for p_, n_, kd, uv, c, sky, idx, fine in g.parts: m.add(np.stack([p_[:, 1], y + p_[:, 0], z + p_[:, 2]], 1), np.stack([n_[:, 1], n_[:, 0], n_[:, 2]], 1), idx, kind, uv, c, sky, fine)
+
+
+def foredeck_gear(m, deck, Z, half):
+    """What stands on the raised foredeck of a small steamer of 1878: windlass with its chains, bitts, a hatch, a ventilator, a coil of rope.  Type and measures are assumed.
+    deck(a), Z(a), half(a): height of the deck, place along the ship and half its width, a metres from the stern."""
+    IRON, OIL, RUST, ROPE = (58, 56, 53), (42, 40, 38), (92, 66, 50), (186, 160, 112); k = dict(fine=True); y, z = deck(42.55), Z(42.55); X = lambda q, r, kind="STEEL", col=IRON, n=16: turned(m, q, y + .47, z, kind, col, n, **k)
+    m.box(-1.02, 1.02, y - .1, y + .07, z - .52, z + .50, "WOOD", (120, 92, 62)); m.box(-.66, .66, y + .07, y + .11, z - .44, z + .42, "STEEL", OIL, **k)
+    for sg in (-1, 1):                                                                                                               # side frames, warping heads, chain wheels, brake wheels
+        side = [(z - .40, .10), (z + .38, .10), (z + .30, .24), (z + .12, .58), (z - .12, .58), (z - .30, .24)]; A = [(sg * .52, y + h, q) for q, h in side]; C_ = [(sg * .59, y + h, q) for q, h in side]
+        m.face(A, "STEEL", (-sg, 0, 0), IRON); m.face(C_, "STEEL", (sg, 0, 0), IRON); [m.face([A[i], A[(i + 1) % 6], C_[(i + 1) % 6], C_[i]], "STEEL", (0, (A[i][1] + A[(i + 1) % 6][1]) / 2 - y - .3, (A[i][2] + A[(i + 1) % 6][2]) / 2 - z), IRON, **k) for i in range(6)]
+        X([(sg * .64, .0), (sg * .64, .20), (sg * .68, .205), (sg * .72, .17), (sg * .80, .135), (sg * .90, .13), (sg * .97, .15), (sg * 1.01, .185), (sg * 1.04, .185), (sg * 1.05, .165), (sg * 1.05, .0)], None, n=18)
+        X([(sg * .20, .0), (sg * .20, .25), (sg * .225, .255), (sg * .25, .20), (sg * .30, .17), (sg * .35, .20), (sg * .375, .255), (sg * .40, .25), (sg * .40, .0)], None, col=OIL, n=16)
+        c = np.array([sg * .47, y + .74, z + .52]); w = np.linspace(0, 2 * math.pi, 17); m.tube([c + (0, -.6, 0), c], .018, "STEEL", IRON, 6, **k); m.tube([c + (.15 * math.cos(t), 0, .15 * math.sin(t)) for t in w], .013, "STEEL", RUST, 5, ends=False, **k); [m.tube([c, c + (.15 * math.cos(t), 0, .15 * math.sin(t))], .008, "STEEL", RUST, 4, ends=False, **k) for t in w[:-1:4]]
+    X([(-.62, .055), (.62, .055)], None, n=10); X([(-.05, .0), (-.05, .30), (.05, .30), (.05, .0)], None, col=OIL, n=30); r = np.linspace(0, 2 * math.pi, 31)[:-1]
+    for t in r: q = np.array([0, y + .47 + .315 * math.sin(t), z + .315 * math.cos(t)]); m.tube([q - (.045, 0, 0), q + (.045, 0, 0)], .018, "STEEL", IRON, 4, **k)                                     # teeth of the great wheel
+    m.tube([(-.50, y + .30, z + .37), (.50, y + .30, z + .37)], .035, "STEEL", IRON, 8, **k); m.tube([(-.06, y + .30, z + .37), (.06, y + .30, z + .37)], .085, "STEEL", OIL, 14, **k)
+    for sg in (-1, 1): m.tube([(sg * .44, y + .13, z + .36), (sg * .44, y + .43, z + .40)], .075, "STEEL", OIL, 12, **k); m.tube([(sg * .44, y + .43, z + .40), (sg * .44, y + .52, z + .41)], .018, "STEEL", RUST, 6, **k)              # steam cylinders
+    def link(c, along, flat, L=.15, R=.045, r=.013):
+        along, flat = nrm(np.asarray(along, "f8")), nrm(np.asarray(flat, "f8")); w = np.linspace(0, 2 * math.pi, 13); h = L / 2 - R
+        m.tube([c + along * (R * math.sin(t) + h * np.sign(round(math.sin(t), 6))) + flat * R * math.cos(t) for t in w], r, "STEEL", RUST, 5, ends=False, **k)
+    for sg in (-1, 1):                                                                                                               # chains from the wheels to the pipes in the bow
+        a = np.array([sg * .30, y + .22, z - .20]); b = np.array([sg * .55, deck(44.85) + .10, Z(44.85)]); n = int(np.linalg.norm(b - a) / .115)
+        for i in range(n + 1): t = i / n; c = a + (b - a) * t - (0, .10 * math.sin(math.pi * t), 0); d = b - a - np.array([0, .10 * math.pi * math.cos(math.pi * t), 0]); s_ = nrm(np.cross(d, UP)); link(c, d, s_ if i % 2 else np.cross(s_, nrm(d)))
+        m.put(Mesh().lathe([(.20, -.02), (.20, .03), (.15, .085), (.115, .09), (.10, .04)], 0, 0, 16, "STEEL", OIL, **k), b[0], deck(44.85), b[2] - .04)
+        for q in (40.35, 45.6):                                                                                                      # bitts
+            x = sg * (half(q) - .46); u = deck(q); m.box(x - .13, x + .13, u - .02, u + .05, Z(q) - .36, Z(q) + .36, "STEEL", OIL, **k)
+            for o in (-.2, .2): m.put(Mesh().lathe([(.075, .04), (.07, .34), (.095, .37), (.098, .41), (.08, .43), (0, .435)], 0, 0, 14, "STEEL", OIL, **k), x, u, Z(q) + o)
+    y, z = deck(38.35), Z(38.35)                                                                                                     # hatch to the crew's room with a lid of planks, to port
+    m.box(-1.62, -.86, y - .1, y + .46, z - .40, z + .44, "SIGN", (222, 222, 218)); m.face([(-1.67, y + .46, z + .49), (-.81, y + .46, z + .49), (-.81, y + .58, z - .45), (-1.67, y + .58, z - .45)], "WOOD", UP, (140, 84, 52)); m.face([(-1.67, y + .46, z - .45), (-.81, y + .46, z - .45), (-.81, y + .58, z - .45), (-1.67, y + .58, z - .45)], "WOOD", (0, 0, -1), (120, 70, 44))
+    for x, sg in ((-1.67, -1), (-.81, 1)): m.face([(x, y + .46, z + .49), (x, y + .46, z - .45), (x, y + .58, z - .45)], "WOOD", (sg, 0, 0), (120, 70, 44))
+    cowl(m, 1.45, y, z, .10, .84)
+    w = np.linspace(0, 2 * math.pi * 5, 5 * 22 + 1); y, z = deck(40.9), Z(40.9)                                                       # coil of rope to starboard aft of the bitts
+    for i, (r0, h) in enumerate(((.12, .022), (.13, .062))): m.tube([(1.05 + (r0 + .037 * t / 6.283) * math.cos(t), y + h, z + .95 + (r0 + .037 * t / 6.283) * math.sin(t)) for t in w], .02, "PLASTER", ROPE, 5, **k)
+
+
+LOOKS = 190                                                                                                                          # where he looks: over the starboard bow to the town
 def bandirma(W):
     """The Bandırma, full-size replica: 47.7 m long, 6.8 m broad (Wikipedia tr/en); the ship stands since 12 July 2026 on İstiklal Meydanı
     beside the Tütün İskelesi, place and direction from the map.  Everything above the hull is measured in photographs of 2008 and 2012."""
@@ -68,7 +120,7 @@ def bandirma(W):
         g = unary_union([LineString(q).buffer(.05) for q in ([(-.34, -.4), (.34, .4)], [(.34, -.4), (-.34, .4)], [(-.52, -.12), (-.42, -.42), (-.1, -.5)], [(.52, -.12), (.42, -.42), (.1, -.5)], [(-.1, .46), (-.4, .24)], [(.1, .46), (.4, .24)])])
         for g in getattr(g, "geoms", [g]):
             p, t = triangulate(shapely.segmentize(g, .12)); w = p[:, 0] / .69; m.add(np.stack([sg * .695 * np.cos(w), top + 2.9 + p[:, 1], fx - .695 * np.sin(w)], 1), (sg, 0, 0), t, "SIGN", None, (176, 40, 34), fine=True)
-        m.tube([(sg * .62, top, float(Z(21.0))), (sg * .62, top + 2.2, float(Z(21.0))), (sg * .62, top + 2.65, float(Z(21.25))), (sg * .62, top + 2.7, float(Z(21.6)))], np.array([.16, .16, .2, .33]), "SIGN", BUFF, 10)       # ventilators
+        cowl(m, sg * .62, top, float(Z(21.0)), .16, 2.7, BUFF)                                                                         # ventilators
         s = np.linspace(-1.9, 1.9, 9); hb = .72 * np.sqrt(np.clip(1 - (s / 1.95) ** 2, 0, 1)) + .02; c = np.array([sg * 2.35, top + 1.35, float(Z(17.7))])                                                            # lifeboats
         m.skin(np.array([[c + (hh * math.sin(k), .78 * (.55 if abs(math.cos(k)) < .1 else 0) - .55 * abs(math.cos(k)) * (hh / .74) ** .5 + .35, q) for k in np.linspace(-math.pi / 2, math.pi / 2, 9)] for q, hh in zip(s, hb)]), "SIGN", (228, 228, 224), wrap=False)
         m.add([c + (0, .76, q) + (x * h_, 0, 0) for q, h_ in zip(s, hb) for x in (-1, 1)], (0, 1, 0), [(2 * i + a_, 2 * i + b_, 2 * i + c_) for i in range(8) for a_, b_, c_ in ((0, 1, 2), (1, 3, 2))], "SIGN", None, (170, 172, 168))
@@ -84,7 +136,7 @@ def bandirma(W):
     mast(14.7, 15.8, 1.75, (5.5, 7.2)); _, tp, hd = mast(36.8, 17.4, 2.4, (7.1, 6.1))
     for q in (tp, hd): m.tube([q, (0, float(D(47)) + 1.2, float(Z(47.2)))], .018, "STEEL", (60, 60, 62), 3, fine=True)
     m.tube([(0, dk(46.9) + 1.1, float(Z(46.9))), (0, dk(46.9) + 3.3, float(Z(47.2)))], .03, "SIGN", WHITE, 5, fine=True)
-    m.box(-.7, .7, dk(41) + 1.1, dk(41) + 1.75, float(Z(43)), float(Z(42.2)), "STEEL", (44, 46, 50)); m.tube([(-.85, dk(41) + 1.6, float(Z(42.6))), (.85, dk(41) + 1.6, float(Z(42.6)))], .24, "STEEL", (52, 54, 58), 10)                       # windlass
+    foredeck_gear(m, lambda q: float(D(q)) + 1.06, lambda q: float(Z(q)), lambda q: float(B(q)))
     for sg in (-1, 1):                                                                                                               # anchors at the bow, names
         c = np.array([sg * (float(B(44.0)) + .1), float(D(44)) + .5, float(Z(44.0))]); m.tube([c + (0, .75, .5), c, c - (0, .55, .45)], .07, "STEEL", (24, 24, 26), 6); m.tube([c + (0, .05, -.95), c - (0, .5, .35), c - (0, .75, -.35)], .06, "STEEL", (24, 24, 26), 6)
         for s, h in ((43.2, .46), (3.4, .4)):
@@ -96,12 +148,22 @@ def bandirma(W):
     for s in np.arange(4, 46, 3.5): m.box(-.45, .45, -.75, float(K(s)) + .02, float(Z(s)) - .3, float(Z(s)) + .3, "CONCRETE", (150, 146, 140))
     for s in (9, 16, 23, 30, 36):
         for sg in (-1, 1): m.tube([(sg * (float(Wl(s)) + 1.5), -.7, float(Z(s))), (sg * float(Wl(s)), 1.35, float(Z(s)))], .09, "STEEL", (120, 124, 128), 6)
+    post = 39.6; m.solid(0, float(Z(post)), .35, .35, 0, float(D(post)) + 2.9)                                                          # Mustafa Kemal Pasha on the raised foredeck; reaches down to the keel, so that no gap opens below it
     m.solid(0, 0, 3.3, 20.5, 0, 3.9); m.solid(0, float(Z(43.5)), 1.3, 4, 0, 5.3); m.solid(0, float(Z(2)), 2.2, 2, 1.5, 4.2)
     p = own.outline(554505019)[:-1]; c = p.mean(0); u, _, vt = np.linalg.svd(p - c); d = vt[0] * (1 if vt[0][0] > 0 else -1); hd_ = math.degrees(math.atan2(d[0], -d[1])); q = (p - c) @ d; mid = c + d * (q.max() + q.min()) / 2; lo, hi = around(*mid, 24); y = max(hi, 1.6) + .12
     pad = shapely.affinity.rotate(box(-8.5, -28.5, 8.5, 28.5), 0); m.prism(pad, -.95 - (y - lo) - 1, -.75, "CONCRETE", (158, 152, 142), top="PAVING", top_col=(166, 158, 146)); m.paved.append((pad.buffer(2), 7))
     for sg in (-1, 1):                                                                                                               # flood lamps along both sides
         for s in (-20, -7, 7, 20): m.box(sg * 7.4 - .2, sg * 7.4 + .2, -.75, -.35, s - .3, s + .3, "STEEL", (60, 62, 66), fine=True); m.lamp(sg * 7.4, -.2, s, (1, .92, .78), size=.8)
-    m.flood(); W.put(m, mid[0], y + .75, mid[1], hd_); h = math.radians(hd_); s = -float(Z(-.7)); flag(mid[0] + math.sin(h) * s, y + .75 + dk(.4) + 2.55, mid[1] - math.cos(h) * s, 1.8, 1.2)
+    contact(m, 0, float(Z(post)), .42, lambda z: D(L / 2 - z) + 1.06, "WOOD", DECK, lambda x, z: (L / 2 - z - 37.3, x + B(L / 2 - z) - .03))
+    t = math.radians(LOOKS - hd_); C = np.array([0, float(D(post)) + 1.06, float(Z(post))]); ahead, right = np.array([math.sin(t), 0, -math.cos(t)]), np.array([math.cos(t), 0, math.sin(t)])
+    for x, u, z, _ in lights.BANDIRMA:                                                                                               # two small floodlights on the deck before him
+        c = C + right * x - ahead * z; b = C - c; b[1] = 0; b = nrm(b); w = np.cross(UP, b); g = nrm(b + UP * .9); v = np.cross(g, w); B = lambda i, j, k: c + UP * .17 + w * i + v * j + g * k
+        for f, e in (([(-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1)], g), ([(-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1)], -g), ([(-1, -1, -1), (-1, -1, 1), (-1, 1, 1), (-1, 1, -1)], -w), ([(1, -1, -1), (1, -1, 1), (1, 1, 1), (1, 1, -1)], w), ([(-1, -1, -1), (1, -1, -1), (1, -1, 1), (-1, -1, 1)], -v), ([(-1, 1, -1), (1, 1, -1), (1, 1, 1), (-1, 1, 1)], v)):
+            m.face([B(i * .10, j * .065, k * .035) for i, j, k in f], "STEEL", e, (44, 45, 48), fine=True)
+        m.face([B(i * .085, j * .05, .037) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))], "LAMP", g, (255, 240, 214), fine=True); m.tube([c, c + UP * .14], .018, "STEEL", (44, 45, 48), 6, fine=True)
+    m.flood(); W.put(m, mid[0], y + .75, mid[1], hd_); h = math.radians(hd_); s = -float(Z(post)); stand = [round(float(q), 3) for q in (mid[0] + math.sin(h) * s, y + .75 + D(post) + 1.06, mid[1] - math.cos(h) * s)]
+    movers["monuments"] = [dict(files=[["bandirma", "painted"], ["bandirma-head", "painted"]], at=stand, heading=LOOKS, shadow=2048, flood=.006, lamps=lights.BANDIRMA, aim=lights.BANDIRMA_AIM, spill=1, body=[.25, 1.75], floor=[.22, .155, .09])]          # the figure itself comes from pipeline/monument
+    s = -float(Z(-.7)); flag(mid[0] + math.sin(h) * s, y + .75 + dk(.4) + 2.55, mid[1] - math.cos(h) * s, 1.8, 1.2)
 
 
 # Büyük Cami -----------------------------------------------------------------------------------------------------------------
@@ -151,30 +213,73 @@ def buyuk_cami(W):
 
 
 # monuments ------------------------------------------------------------------------------------------------------------------
+PARK = ((497859638, 2.2), (497859639, 2.2), (497859640, 2.6), (497859644, 2.4), (497859645, 2.4), (497859643, 1.8), (497859646, 1.8), (497859647, 1.8))      # paths round the Statue of Honour, half their width (assumed)
 def onur(W):
-    """Statue of Honour, 1932: rider 4.75 m on a pedestal of 4.10 m (Wikipedia); pose and pedestal measured in photographs. It looks west along the coast road, as those photographs show."""
-    m = Mesh(); BR = (112, 92, 74); b, B_, j = F.bone, F.ball, F.join; P = lambda f, u, s=0.0: (s, u, -f)                              # f forward, u up, s sideways
-    horse = [b(P(-1.05, 1.98), P(.85, 2.72), .60, .60), B_(P(-1.28, 1.95), .60), B_(P(1.05, 2.86), .55), b(P(1.05, 3.0), P(1.12, 3.75), .44, .27), b(P(1.12, 3.75), P(1.22, 4.1), .27, .19), b(P(1.2, 4.12), P(1.5, 3.5), .185, .105), b(P(.92, 3.35), P(1.0, 4.2), .12, .07)]
-    for s in (-1, 1):
-        horse += [b(P(1.2, 4.2, s * .08), P(1.2, 4.42, s * .1), .055, .015), b(P(-1.2, 1.9, s * .3), P(-.62, 1.32, s * .33), .4, .22)]
-        o = .55 if s > 0 else 0; horse += [b(P(-.62, 1.32, s * .33), P(-1.0 + o * .7, .78, s * .34), .2, .12), b(P(-1.0 + o * .7, .78, s * .34), P(-.95 + o * 2.0, .2, s * .33), .1, .075), b(P(-.95 + o * 2.0, .2, s * .33), P(-.85 + o * 2.0, .03, s * .33), .09, .13)]
-        k = .3 if s > 0 else 0; horse += [b(P(1.15, 2.72, s * .3), P(2.05 - k * .5, 2.86 + k * .6, s * .3), .24, .13), b(P(2.05 - k * .5, 2.86 + k * .6, s * .3), P(2.62 - k * .5, 2.18 + k, s * .3), .11, .07), b(P(2.62 - k * .5, 2.18 + k, s * .3), P(2.82 - k * .6, 1.98 + k, s * .3), .085, .11)]
-    tail = [(-1.62, 2.12), (-1.98, 2.1), (-2.2, 1.55), (-2.02, .85), (-1.72, .28), (-1.45, .04)]; horse += [b(P(*p), P(*q), r, r1) for p, q, r, r1 in zip(tail[:-1], tail[1:], (.15, .2, .24, .22, .17), (.2, .24, .22, .17, .1))]
-    man = [b(P(-.28, 2.98), P(-.62, 3.92), .29, .27), b(P(-.6, 3.95, -.26), P(-.6, 3.95, .26), .14, .14), b(P(-.64, 4.0), P(-.66, 4.25), .1, .1), F.egg(P(-.64, 4.38), (.145, .19, .17)), b(P(-.28, 2.72), P(-.62, 3.0), .33, .3)]
-    for s in (-1, 1): man += [b(P(-.32, 2.86, s * .2), P(.32, 2.78, s * .56), .2, .16), b(P(.32, 2.78, s * .56), P(.42, 1.98, s * .64), .15, .1), b(P(.42, 1.98, s * .64), P(.72, 1.88, s * .66), .09, .08), b(P(-.6, 3.92, s * .33), P(-.35, 3.38, s * .46), .125, .1), b(P(-.35, 3.38, s * .46), P(.18, 3.42, s * .16), .1, .075)]
-    cap = [F.brick(P(-.64, 4.585), (.17, .055, .19), .05), b(P(-.45, 4.52), P(-.38, 4.5), .09, .05)]
-    f = j([j(horse, .13), j(man, .06), j(cap, .02), F.brick(P(-.15, .02), (.72, .12, 2.15), .08)], .035); sculpt(f, (-.95, -.12, -3.05), (.95, 4.85, 2.55), .062, "BRONZE", BR, m); y = 4.10
-    s = Mesh().put(m, 0, y + .05, 0); ST = (176, 170, 158); q = Mesh()
-    for x, z, a, b_ in ((3.0, 3.6, -.9, .32), (2.55, 3.15, .32, .72)): q.box(-x, x, a, b_, -z, z, "STONE", ST)
-    q.skin(np.array([[(sx * x, h, sz * z) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for x, z, h in ((1.72, 2.36, .72), (1.55, 2.2, 3.42))]), "STONE", ST, smooth=False); q.box(-1.45, 1.45, 3.42, 3.8, -2.05, 2.05, "STONE", ST); q.box(-1.2, 1.2, 3.8, y, -2.0, 2.0, "STONE", ST)
-    for sg in (-1, 1):                                                                                                               # pointed niches with bronze reliefs on both long sides
-        g = arch(0, 0, 2.5, 2.35, 9, .55); n = nrm((sg, .063, 0)); right = np.array([0, 0, -sg * 1.0]); up = nrm(np.cross(n, right)); at = np.array([sg * 1.695, .86, 0]); p, t = triangulate(g); q.add(at + p[:, :1] * right + p[:, 1:] * up + n * .02, n, t, "BRONZE", p, (96, 78, 60)); r = g.buffer(.13, join_style=2).difference(g); p, t = triangulate(r); q.add(at + p[:, :1] * right + p[:, 1:] * up + n * .05, n, t, "STONE", p, (186, 180, 168))
-        for u, h, k in ((-.62, 1.0, .9), (0, 1.75, 1.0), (.62, 1.05, .9), (-.32, .7, .8), (.34, .66, .8)):                                    # figures of the relief, only as raised shapes
-            for a, b_, r_ in (((u, .1), (u, h - .35 * k), .15 * k), ((u, h - .14 * k), (u, h - .12 * k), .1 * k)): c = LineString([a, b_]).buffer(r_, 4); p, t = triangulate(c); q.add(at + p[:, :1] * right + p[:, 1:] * up + n * .06, n, t, "BRONZE", p, (124, 100, 76), fine=True)
-    q.lathe([(6.8, -.9), (6.8, .1), (6.5, .1)], 0, 0, 40, "STONE", (170, 166, 156)); q.lathe([(6.5, .05), (3.0, .3)], 0, 0, 40, "GRASS", (108, 128, 70))
-    rnd = np.random.default_rng(3)
-    for k in range(520): a, r = rnd.random() * 2 * math.pi, 3.9 + 2.4 * rnd.random(); c = ((168, 32, 38), (214, 178, 60), (222, 218, 206))[0 if r < 4.9 else 1 if r < 5.6 else 2]; x, z = r * math.cos(a), r * math.sin(a); h = .05 + .25 * (6.5 - r) / 3.5; q.lathe([(.16, h), (.12, h + .2), (0, h + .26)], x, z, 5, "SIGN", c, fine=True)      # flower beds
-    s.join(q); s.solid(0, 0, 1.9, 2.6, 0, y); s.solid(0, -.2, .7, 2.2, y, y + 4.6); s.paved.append((Point(0, 0).buffer(15), 7)); s.flood(); x, z = A.app(36.33647, 41.28909); lo, hi = around(x, z, 6); W.put(s, x, hi + .05, z, 305); [W.lamp(x + 8 * math.cos(a), hi + .5, z + 8 * math.sin(a), (1, .95, .85), size=.8) for a in (0, 1.57, 3.14, 4.71)]
+    """Statue of Honour, 1932. The rider and the pedestal come from pipeline/monument; here stands what surrounds them, measured in the photographs of 2014 to 2023 whose cameras are known:
+    a round island (radius 6.95 m) with a square paving, steps that fan out at its corners, four beds between them that slope down to the kerb, with golden euonymus, marigolds and a clipped
+    hedge (as in 2021), black masts with floodlights, bronze coloured posts with a bowl. The left side is measured (+-0.15 m), the right one taken as its mirror image.
+    The ground is the plane that own.LEVELLED lays below the park; the paving of the island lies half a metre above it."""
+    X, Z = A.app(36.33647, 41.28909); Y = around(X, Z, 7.1, 48)[1] + .52; H = 320; m = Mesh(); rnd = np.random.default_rng(1932); ST, DK, CO = (163, 160, 152), (112, 113, 116), (150, 148, 144); h_ = math.radians(H)
+    low = lambda x, z: ground(X + np.asarray(x) * math.cos(h_) - np.asarray(z) * math.sin(h_), Z + np.asarray(x) * math.sin(h_) + np.asarray(z) * math.cos(h_)) - Y      # ground below a place of the local frame
+    pol = lambda r, a: np.stack([r * np.sin(a), -r * np.cos(a)], -1)                                                                    # a: radians clockwise from the front
+    disc = lambda r: Polygon(pol(r, np.linspace(0, 2 * math.pi, 121)[:-1])); arms = [45, 135, 225, 315]; HALF, END = 3.74, 3.70          # paving to the beds, ends of the beds beside the steps
+    corners = unary_union([box(min(sx * END, sx * 9), min(sz * END, sz * 9), max(sx * END, sx * 9), max(sz * END, sz * 9)) for sx in (-1, 1) for sz in (-1, 1)])
+    m.prism(unary_union([box(-HALF, -HALF, HALF, HALF), corners.intersection(disc(5.95))]), -.6, 0, "STONE", ST, top="PAVING", top_col=(172, 168, 160))
+    for r0, r1, y in ((5.9, 6.28, -.125), (6.23, 6.62, -.25)): m.prism(corners.intersection(disc(r1).difference(disc(r0))), -.9, y, "STONE", CO)          # the steps; the lowest one is the kerb
+    m.prism(disc(6.95).difference(disc(6.60)), -1.6, -.37, "STONE", DK, top_col=CO)
+    beds = [g for g in disc(6.61).difference(unary_union([box(-HALF, -HALF, HALF, HALF), corners])).geoms if g.area > 2]
+    soil = lambda x, z: -.05 - .29 * np.clip((np.hypot(x, z) - 5.0) / 1.55, 0, 1)
+    for g in beds:
+        m.cap(g, soil, "EARTH", (92, 70, 52)); q = np.asarray(shapely.segmentize(shapely.geometry.polygon.orient(g).exterior, .3).coords); d = np.diff(q, axis=0)                                # soil, and a low edging where it stands above the steps
+        for (x0, z0), (x1, z1), (dx, dz) in zip(q[:-1], q[1:], d):
+            if min(abs(x0), abs(z0), abs(x1), abs(z1)) > END - .02: m.face([(x0, -.9, z0), (x1, -.9, z1), (x1, float(soil(x1, z1)) + .03, z1), (x0, float(soil(x0, z0)) + .03, z0)], "STONE", (dz, 0, -dx), DK)
+        rim = g.intersection(disc(6.44)).difference(disc(6.02)); x0, z0, x1, z1 = g.bounds; wide = x1 - x0 > z1 - z0
+        middle = box(-2.75, z0, 2.75, z1) if wide else box(x0, -2.75, x1, 2.75); inner = box(-4.72, -4.72, 4.72, 4.72)
+        gold = g.buffer(.06).intersection(disc(6.5)).difference(middle.difference(inner)).difference(rim.intersection(middle.buffer(.35)).buffer(.02))
+        green = rim.intersection(middle.buffer(.33)).buffer(-.02); mid = g.intersection(middle).difference(inner.buffer(.04)).difference(rim.buffer(.03))
+        hedge(m, green, soil, .37, [(58, 84, 38), (72, 100, 44), (48, 72, 34), (86, 112, 52)], rnd, .040, 90, (50, 72, 36), .03, quad=False)
+        hedge(m, gold, lambda x, z: soil(x, z) - (.15 * np.clip((4.75 - np.maximum(np.abs(x), np.abs(z))) / .9, 0, 1) if wide else .09 * np.clip((5.35 - np.abs(x)) / .5, 0, 1)), .27, [(150, 170, 44), (182, 190, 58), (120, 150, 44), (204, 206, 82), (96, 130, 42)], rnd, .058, 110, (126, 138, 44), .06)
+        hedge(m, mid.buffer(-.02), soil, .20, [(64, 98, 42), (80, 116, 50), (54, 86, 38)], rnd, .055, 70, (54, 80, 38), .04, quad=False)
+        x0, z0, x1, z1 = mid.bounds; p = rnd.uniform((x0, z0), (x1, z1), (int((x1 - x0) * (z1 - z0) * 170), 2)); p = p[shapely.contains(mid.buffer(-.05), shapely.points(p))]; c = np.sin(p[:, 0] * 2.3 + 1.0) + np.sin(p[:, 1] * 2.9) + rnd.normal(size=len(p)) * .8
+        for on, cols in ((c > -.2, [(238, 128, 18), (228, 104, 14), (244, 146, 30)]), (c <= -.2, [(250, 196, 44), (246, 180, 30), (252, 208, 70)])): q = p[on]; blooms(m, np.stack([q[:, 0], soil(q[:, 0], q[:, 1]) + .20 + rnd.uniform(-.02, .07, len(q)), q[:, 1]], 1), .034, cols, rnd)
+    black, bronze = (30, 30, 31), (96, 73, 48)
+    for i, a in enumerate(arms):
+        x, top, z, _ = lights.ONUR[i]; t = nrm(np.array([-x, 0, -z])); w = np.array([-t[2], 0, t[0]])                                    # mast with its floodlight
+        m.tube([(x, -.4, z), (x, top - .15, z)], .038, "SIGN", black, 8); c = np.array([x, top, z]); u = nrm(np.array([t[0] * .8, .6, t[2] * .8])); v = np.cross(u, w); B = lambda i, j, k: c + w * i + v * j + u * k
+        for f, e in (([(-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1)], u), ([(-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1)], -u), ([(-1, -1, -1), (-1, -1, 1), (-1, 1, 1), (-1, 1, -1)], -w), ([(1, -1, -1), (1, -1, 1), (1, 1, 1), (1, 1, -1)], w), ([(-1, -1, -1), (1, -1, -1), (1, -1, 1), (-1, -1, 1)], -v), ([(-1, 1, -1), (1, 1, -1), (1, 1, 1), (-1, 1, 1)], v)):
+            m.face([B(i * .21, j * .15, k * .09) for i, j, k in f], "SIGN", e, (62, 62, 64), fine=True)
+        m.face([B(i * .18, j * .12, .092) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))], "LAMP", u, (236, 240, 246), fine=True); m.lamp(*(c + u * .1), (1, .97, .90), to=(t[0], t[2]), size=.7)
+        x, z = pol(*((5.07, math.radians(a + (8.2 if a == 45 else -8.2))) if a in (45, 315) else (5.22, math.radians(a + (8.8 if a == 225 else -8.8)))))                                               # post with a bowl, 2.66 m high
+        m.lathe([(.075, -.2), (.075, -.02), (.045, .02), (.042, 2.20), (.05, 2.24), (.06, 2.30), (.155, 2.42), (.225, 2.56), (.235, 2.61), (.25, 2.62), (.25, 2.66), (.225, 2.67), (.205, 2.62), (0, 2.56)], x, z, 18, "BRONZE", bronze, sharp=40)
+    for a in (0, 90, 180, 270):                                                                                                         # floodlight box before each face
+        c = np.array(lights.ONUR[4 + a // 90][:3]); t = nrm(np.array([-c[0], 0, -c[2]])); w = np.array([-t[2], 0, t[0]]); up = nrm(np.array([t[0] * .75, .66, t[2] * .75])); v = np.cross(up, w); B = lambda i, j, k: c + w * i + v * j + up * k
+        for f, e in (([(-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1)], up), ([(-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1)], -up), ([(-1, -1, -1), (-1, -1, 1), (-1, 1, 1), (-1, 1, -1)], -w), ([(1, -1, -1), (1, -1, 1), (1, 1, 1), (1, 1, -1)], w), ([(-1, -1, -1), (1, -1, -1), (1, -1, 1), (-1, -1, 1)], -v), ([(-1, 1, -1), (1, 1, -1), (1, 1, 1), (-1, 1, 1)], v)):
+            m.face([B(i * .17, j * .10, k * .06) for i, j, k in f], "STEEL", e, (58, 58, 62), fine=True)
+        m.face([B(i * .15, j * .08, .062) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))], "LAMP", up, (255, 236, 200), fine=True); m.tube([(c[0], -.4, c[2]), (c[0], c[1] - .05, c[2])], .025, "STEEL", (58, 58, 62), 6, fine=True)
+    # paving: the round place and the paths of the park as the map has them, laid on the ground
+    way = lambda i: shapely.transform(LineString(own.outline(i)), lambda v: np.stack([(v[:, 0] - X) * math.cos(h_) + (v[:, 1] - Z) * math.sin(h_), -(v[:, 0] - X) * math.sin(h_) + (v[:, 1] - Z) * math.cos(h_)], 1))
+    paths = unary_union([way(i).buffer(r) for i, r in PARK]).intersection(disc(62)); flat = unary_union([disc(13.4), paths]).buffer(1.2).buffer(-1.2).difference(disc(6.8))
+    for i in range(-32, 32):
+        for j in range(-32, 32):
+            g = flat.intersection(box(i * 2, j * 2, i * 2 + 2, j * 2 + 2))
+            for g in getattr(g, "geoms", [g]):
+                if g.geom_type != "Polygon" or g.area < 1e-3: continue
+                p, t = triangulate(g); m.add(np.stack([p[:, 0], low(p[:, 0], p[:, 1]) + .04, p[:, 1]], 1), (0, 1, 0), t, "PAVING", p, (141, 140, 137), hug=True)
+    # lawns of the park between the paths, watered and mown (photographs of 2006 to 2023)
+    here = lambda q: [(x * math.cos(h_) + z * math.sin(h_), -x * math.sin(h_) + z * math.cos(h_)) for x, z in q]
+    lawn = Polygon(here(own.HONOUR_PARK)).intersection(disc(60)).difference(unary_union([flat.buffer(.05), disc(7), Point(*here([own.HONOUR_BASIN[:2]])[0]).buffer(own.HONOUR_BASIN[2] + .6)]))
+    for i in range(-32, 32):
+        for j in range(-32, 32):
+            g = lawn.intersection(box(i * 2, j * 2, i * 2 + 2, j * 2 + 2))
+            for g in getattr(g, "geoms", [g]):
+                if g.geom_type != "Polygon" or g.area < 1e-3: continue
+                p, t = triangulate(g); f = np.sin(p[:, 0] * .61 + 1) * np.sin(p[:, 1] * .47) + .5 * np.sin(p[:, 0] * 1.7 + p[:, 1] * 1.3); m.add(np.stack([p[:, 0], low(p[:, 0], p[:, 1]) + .03, p[:, 1]], 1), (0, 1, 0), t, "GRASS", p, np.array([66, 117, 81]) * (1 + .06 * f)[:, None], hug=True)
+    m.paved.append((flat.union(disc(7)).buffer(.3), 7)); y = 4.10; m.solid(0, 0, 1.7, 1.98, 0, 3.4); m.solid(0, 0, 2.46, 2.46, -.5, .44); m.solid(0, 0, 1.36, 1.7, 3.3, y + .3); m.solid(0, 0, 6.2, 6.2, -1.6, -.05)
+    for a0, a1, l0, l1, z0, z1 in ((-2.05, .55, -.62, .66, 4.1, 5.5), (-2.5, -1.9, -.2, .2, 4.6, 6.3), (-1.9, -.1, -.58, .56, 5.4, 6.5), (-1.2, 1.5, -.58, .53, 6.2, 7.2), (1.4, 2.3, -.5, .65, 5.85, 6.95),     # horse: hind legs, tail, quarters, barrel, forelegs,
+                                   (-.4, 1.08, -.6, .3, 7.1, 8.72), (-.25, .52, -.85, .87, 5.75, 6.9), (-1.3, .13, -.7, .73, 5.8, 7.3), (-1.48, -.2, -.36, .68, 7.2, 8.3), (-1.46, -.64, -.28, .35, 8.2, 8.88)):    # head; rider: boots, thighs and sabre, trunk, head
+        m.solid(-(l0 + l1) / 2, -(a0 + a1) / 2, (l1 - l0) / 2, (a1 - a0) / 2, z0, z1)                                                  # metres ahead, to the left and up, measured on the bronze
+    m.flood(lambda p: np.clip((11.5 - np.hypot(p[:, 0], p[:, 2])) / 4.0, 0, 1) * np.where(np.hypot(p[:, 0], p[:, 2]) > 7.0, .5, 1)); W.put(m, X, Y, Z, H)
+    movers["monuments"] = [dict(files=[["onur-horse", "bronze"], ["onur-rider", "bronze"], ["onur-plates", "bronze"], ["onur-stone", "painted"]], at=[round(float(q), 3) for q in (X, Y, Z)], heading=H, shadow=3072, flood=.004, lamps=lights.ONUR, aim=lights.ONUR_AIM, spill=.04, body=[1.85, 4.1])]
 
 
 def amazon(W):

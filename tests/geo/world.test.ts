@@ -196,7 +196,7 @@ describe.skipIf(!hasData)('places', () => {
 
 describe.skipIf(!hasData)('take-off places and tour', () => {
   const ahead: Record<string, string[]> = { samsun: ['Samsun'], delta: ['Balık Gölü', 'Cernek Gölü'], bafra: ['Bafra'], nebiyan: ['Nebiyan Dağı'], sahinkaya: ['Şahinkaya Kanyonu'], kunduz: ['Kunduz Dağı'], ladik: ['Ladik Gölü'], ugurlu: ['Suat Uğurlu Baraj Gölü'], civa: ['Çarşamba'], terme: ['Simenit Gölü'],
-    bandirma: ['Bandırma Vapuru'], buyukcami: ['Büyük Cami'], onur: ['Onur Anıtı'], bayrak: ['Dev Türk Bayrağı'], kuscenneti: ['Cernek Gölü'], amisos: ['Amisos Teleferiği'], stadyum: ['Samsun 19 Mayıs Stadyumu'], mac: ['Samsun 19 Mayıs Stadyumu'], havalimani: ['Samsun Çarşamba Havalimanı'], cetinkaya: ['Çetinkaya Köprüsü'], carsamba: ['Tarihi Çarşamba Köprüsü'],
+    bandirma: ['Bandırma Vapuru'], iskele: ['Tütün İskelesi'], buyukcami: ['Büyük Cami'], onur: ['Onur Anıtı'], bayrak: ['Dev Türk Bayrağı'], kuscenneti: ['Cernek Gölü'], amisos: ['Amisos Teleferiği'], stadyum: ['Samsun 19 Mayıs Stadyumu'], mac: ['Samsun 19 Mayıs Stadyumu'], havalimani: ['Samsun Çarşamba Havalimanı'], cetinkaya: ['Çetinkaya Köprüsü'], carsamba: ['Tarihi Çarşamba Köprüsü'],
     viyaduk: [], tunel: [] }; // roads: tests/geo/structures.test.ts
   it.each(SPOTS.map((s) => [s.id, s] as const))('%s looks at what its text promises', (id, s) => {
     const p = at(s.lon, s.lat);

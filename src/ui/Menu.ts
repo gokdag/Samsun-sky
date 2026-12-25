@@ -1,5 +1,5 @@
 import { h } from './dom.ts';
-import { CREDITS, LEGAL } from './credits.ts';
+import { CREDITS, LEGAL, LICENCES } from './credits.ts';
 import { MapView } from './MapView.ts';
 import { clock, getLang, num, t, type Lang } from '../app/strings.ts';
 import type { Settings } from '../app/settings.ts';
@@ -214,7 +214,10 @@ export class Menu {
   private sourcesPage(): Node[] {
     const lang = getLang();
     const ul = h('ul.sources');
-    for (const c of CREDITS) ul.append(h('li', {}, h('span', {}, c.what[lang]), h('b', {}, h('a', { href: c.url, target: '_blank', rel: 'noreferrer' }, c.name)), h('small', {}, `${c.by}. ${c.licence}`)));
+    const link = (href: string, text: string) => h('a', { href, target: '_blank', rel: 'noreferrer' }, text);
+    const names = new RegExp(`(${Object.keys(LICENCES).join('|').replaceAll('.', '\\.')})`);
+    const licence = (text: string) => text.split(names).map((s) => (LICENCES[s] ? link(LICENCES[s], s) : s));
+    for (const c of CREDITS) ul.append(h('li', {}, h('span', {}, c.what[lang]), h('b', {}, link(c.url, c.name)), h('small', {}, `${c.by}. `, ...licence(c.licence))));
     return [this.head(t('sources')), ul, h('p.legal', {}, LEGAL[lang])];
   }
 

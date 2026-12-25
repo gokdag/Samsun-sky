@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { SPOTS } from '../../src/app/spots.ts';
 import { lonLatToWorld } from '../../src/core/geo.ts';
 import { Flight, wrap, type Box, type FlightInput } from '../../src/flight/Flight.ts';
+import { readModel } from '../../src/world/monument.ts';
 import { HUG, KIND } from '../../src/world/structures.glsl.ts';
-import { built, field, near, structureIndex, structureTile } from '../world.ts';
+import { built, DATA, field, near, solids, structureIndex, structureTile } from '../world.ts';
 
 const idle: FlightInput = { steer: 0, climb: 0, throttle: 0, boost: false, brake: false, aim: null };
 type P = [number, number, number];
@@ -257,5 +259,60 @@ describe('the tiles of modelled structures', () => {
     }
     expect(wrong).toEqual([]);
     expect(triangles).toBeGreaterThan(1_300_000);
+  });
+});
+
+describe.skipIf(!structureIndex)('the statues', () => {
+  interface Site { files: [string, string, number[]?][]; at: number[]; heading: number }
+  const { monuments } = JSON.parse(readFileSync(join(DATA, 'landmarks.json'), 'utf8')) as { monuments: Site[] };
+  /** Is something solid here? Metres ahead of a statue, to its left, and above its feet. */
+  const solid = (file: string, ahead: number, left: number, up: number) => {
+    const { at, heading } = monuments.find((m) => m.files.some(([f]) => f === file))!;
+    const h = (heading * Math.PI) / 180;
+    const [x, y, z] = [at[0] + ahead * Math.sin(h) - left * Math.cos(h), at[1] + up, at[2] - ahead * Math.cos(h) - left * Math.sin(h)];
+    near(at[0], at[2], 1000);
+    const found: Box[] = [];
+    solids.boxes(x, z, 1, found);
+    return found.some((b) => {
+      const [dx, dz] = [x - b.x, z - b.z];
+      return Math.abs(dx * b.ax + dz * b.az) <= b.u && Math.abs(dz * b.ax - dx * b.az) <= b.w && y >= b.bottom && y <= b.top;
+    });
+  };
+  it('are as solid as they look: pedestal, horse and rider', () => {
+    for (const [what, ahead, up] of [['pedestal', 0, 2], ['horse', 0, 6.6], ['rider', -0.9, 7.8]] as const) expect(solid('onur-horse', ahead, 0, up), what).toBe(true);
+    expect(solid('onur-horse', 0, 3.2, 6.6), 'the air beside the horse').toBe(false);
+    expect(solid('onur-horse', 1.8, 0, 5), 'the air below its forelegs').toBe(false);
+  });
+  it.each(monuments.flatMap((m) => m.files.map(([f, , moved]) => [`${f} at ${m.files[0][0]}`, f, moved ?? [0, 0, 0], m] as const)))('%s: no part of it stands out of its solid bodies by more than a hand', (_, file, moved, { at, heading }) => {
+    const b = inflateSync(readFileSync(join(DATA, 'monuments', `${file}-far.bin`)));
+    const { levels: [far], unit, middle } = readModel(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer);
+    near(at[0], at[2], 1000);
+    const bodies: Box[] = [];
+    solids.boxes(at[0], at[2], 14, bodies);
+    const h = (heading * Math.PI) / 180;
+    let [all, out, worst] = [0, 0, 0];
+    for (const { pos } of far) for (let i = 0; i < pos.length; i += 4, all++) {
+      const [r, up, back] = [0, 1, 2].map((k) => pos[i + k] * unit + middle[k] + moved[k]);
+      const [x, y, z] = [at[0] + r * Math.cos(h) - back * Math.sin(h), at[1] + up, at[2] + r * Math.sin(h) + back * Math.cos(h)];
+      const away = Math.min(...bodies.map((q) => {
+        const [dx, dz] = [x - q.x, z - q.z];
+        return Math.hypot(Math.max(0, Math.abs(dx * q.ax + dz * q.az) - q.u), Math.max(0, Math.abs(dz * q.ax - dx * q.az) - q.w), Math.max(0, q.bottom - y, y - q.top));
+      }));
+      worst = Math.max(worst, away);
+      if (away > 0.12) out++;
+    }
+    expect(all).toBeGreaterThan(20);
+    expect(out / all, `share outside, the furthest ${worst.toFixed(2)} m`).toBeLessThan(0.03);
+    expect(worst).toBeLessThan(0.35);
+  });
+  it('nobody can fly through Atatürk on the ship, or through any of the nineteen on the pier', () => {
+    const people = [...readFileSync(join(import.meta.dirname, '..', '..', 'pipeline', 'monument', 'pier.py'), 'utf8').matchAll(/^ {4}\('(\w+)', (?:None|'h\d'), ([-\d.]+), ([-\d.]+), /gm)].map((m) => [m[1], Number(m[2]), Number(m[3])] as const);
+    expect(people).toHaveLength(19);
+    for (const up of [0.15, 0.9, 1.7]) {
+      expect(solid('bandirma', 0, 0, up), `${up} m above the deck`).toBe(true);
+      for (const [who, ahead, left] of people) expect(solid('pier', ahead, left, up), `${who} ${ahead} ${left}: ${up} m above the planks`).toBe(true);
+    }
+    expect(solid('bandirma', 0, 0, 2.4), 'the air above him').toBe(false);
+    expect(solid('pier', 2.5, 0, 0.9), 'the planks before them').toBe(false);
   });
 });

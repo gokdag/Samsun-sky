@@ -117,9 +117,9 @@ Samsun-Çarşamba Airport follows the [Turkish AIP](https://www.dhmi.gov.tr/AIPD
 | | Published or mapped | Measured in photographs | Assumed |
 |---|---|---|---|
 | Flag pole of Kavak | height 116 m, flag 57 × 35 m, place | | thickness, base |
-| Bandırma (replica) | 47.7 × 6.8 m; at İstiklal Meydanı since 12 July 2026 | all above the hull (2008, 2012) | the square around it looks as in the satellite image |
+| Bandırma (replica) | 47.7 × 6.8 m; at İstiklal Meydanı since 12 July 2026 | all above the hull (2008, 2012) | the square around it looks as in the satellite image; the gear on the foredeck and two small floodlights there; Atatürk on the foredeck is [our own figure](#the-figures-of-1919) |
 | Büyük Cami | plan, dome of 15.90 m, two minarets of about 35 m | heights of the walls, ± 1 m | |
-| Onur Anıtı | rider 4.75 m, pedestal 4.10 m | pose, pedestal | |
+| Onur Anıtı | rider 4.75 m, pedestal 4.10 m | everything else, [see below](#statue-of-honour) | flowers in the beds, strength of the floodlights; the right half of the island with its masts and lamps is the mirror image of the left |
 | Amazon monument | outlines, lions 10 m high | figure and pedestal, 12.5 m in all | pose and colour of the lions |
 | 19 Mayıs Stadium | outlines of wall, roof and pitch; 33,919 seats | heights, from one picture of 2019 | tiers, aisles and rows inside; colours of the seats; scoreboards and floodlights; height and walls of the hall next door |
 | Sheraton | 115 m, 28 floors, outline | front | |
@@ -128,7 +128,7 @@ Samsun-Çarşamba Airport follows the [Turkish AIP](https://www.dhmi.gov.tr/AIPD
 | Çetinkaya Bridge, Bafra | seven arches of 35 m, 6.80 m apart, nine hangers each | | rise of the arches (7 m); which of the two mapped bridges is the old one |
 | Old bridge of Çarşamba | ten spans, roadway 4.80 m, pavements 1.15 m | | depth of the beams, railing, lamps |
 | Bird sanctuary | outlines of tower, hide, houses and boardwalks | | heights (13 and 8 m) and looks of the towers |
-| Tütün İskelesi | outline; Atatürk and 18 companions as figures | | height of the deck, railing, places of the figures |
+| Tütün İskelesi | outline; Atatürk and 18 companions as painted figures | | height of the deck, railing; [the figures themselves](#the-figures-of-1919) |
 | Amisos cable car | 320 m long, 62 m of rise, six cabins | | stations, height of the ropes, colours |
 | Lighthouses and harbour lights | place, colour, height, rhythm | | shape of the towers |
 | 58 wind turbines | place | | hub 80 m and rotor 117 m for all of them |
@@ -139,6 +139,23 @@ Samsun-Çarşamba Airport follows the [Turkish AIP](https://www.dhmi.gov.tr/AIPD
 - Storks, herons, purple swamphens, ducks, Dalmatian pelicans, water buffaloes and horses live in the delta. Their numbers and places in the app are invented. For the pelicans no recent source could be read, so it is not certain that they still come every year.
 
 The sources are listed in [DATA_SOURCES.md](DATA_SOURCES.md#sources-for-the-models).
+
+### Statue of Honour
+
+The statue was modelled after 30 photographs of 1931 to 2023. For 25 of them the place and the lens of the camera were solved, so that a point of the bronze can be measured from several sides.
+
+- **Outline.** In 14 photographs in which it could be traced, the outline of the finished model lies 1.4 cm from the photographed one (median; 0.7 to 2.0 cm in the single pictures), and 95 % of it within 5.0 cm. The bronze is 4.75 m high. `pipeline/monument/check.py` measures this on the files that the app loads. The model was formed after the same pictures, so this says how closely it follows them; a 3-D scan of 2019 exists but is not public, so there was nothing independent to compare it with.
+- **Direction.** The horse looks to 320°, north-west, give or take 4°. This was read from aerial pictures and shadows.
+- **Not seen in any free photograph:** the front right between 5° and 70°, the rear left between 115° and 180°, and the statue from above. Public videos show the front right and the view from above; the title of the second calls it a Blender edit, so it served only as a guide. No picture of the rear left was found. The right half of the face, the lap of the rider and the top of the cap are therefore the least certain parts.
+- **Depth of folds and muscles** comes from light and shade in the photographs, not from a measurement. The niches of the four plates are 0.22 m deep; that is an estimate.
+- **Colour** follows the state after the restoration of October 2026, of which only press pictures were found: dark, warm brown bronze, plates of a golden brown, light stone.
+- **The square** follows photographs of 2006 to 2023: steps, kerb, beds, lamps and paving. The ground around it was levelled by the eye heights of 19 photographers (they lie on a plane within 0.26 m), because the terrain model is too steep there. Most evergreen trees of the park are magnolias, which the map of leaf types takes for conifers; the few real conifers and palms are drawn as broad-leaved trees too.
+
+### The figures of 1919
+
+**On the Bandırma** Atatürk stands on the foredeck and looks at Samsun, in the service dress of a brigadier of 1919. The foredeck is our choice. His aide Muzaffer Kılıç remembered him on deck on the morning of 19 May, in uniform, his hands behind his back, looking at Samsun; the second captain says that he watched the town from the upper deck. The aide's words are known to us only from a later retelling, and one man in Samsun remembered him in civilian dress that afternoon. No photograph of the day is known, so the dress follows pictures of April and July 1919. That he wore cords and medal that morning is likely, but not proven. The shade of the cloth and the back of the tunic are assumptions. His height, 1.74 m, is that of his personnel record of 1925. The museum ship has figures of its own, which look different.
+
+**On the Tütün İskelesi** stand Atatürk and 18 companions. The real pier has 24 figures, among them people who receive them; those are not shown here. The figures, their clothes, their faces and their places are our own. The real ones are the work of the sculptor Adil Çelik and were not copied. The faces of the companions are invented and are not meant to be portraits.
 
 ## Areas looked at one by one
 

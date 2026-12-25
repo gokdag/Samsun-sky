@@ -1,0 +1,9 @@
+[
+  { "name": "statue, 14 m, afternoon", "file": "onur-horse", "hour": 16, "far": 14, "high": 6, "from": 30, "turn": 70 },
+  { "name": "statue, 6 m, afternoon", "file": "onur-horse", "hour": 16, "far": 6, "high": 8, "from": 40, "turn": 70 },
+  { "name": "statue, 14 m, night", "file": "onur-horse", "hour": 22, "far": 14, "high": 6, "from": 30, "turn": 70 },
+  { "name": "ship, 5 m, afternoon", "file": "bandirma", "hour": 16, "far": 5, "high": 1.7, "from": -30, "turn": 80 },
+  { "name": "pier, 9 m, afternoon", "file": "pier", "hour": 16, "far": 9, "high": 1.8, "from": -50, "turn": 80 },
+  { "name": "pier, 4 m, afternoon", "file": "pier", "hour": 16, "far": 4, "high": 1.7, "from": -60, "turn": 90 },
+  { "name": "pier, 9 m, night", "file": "pier", "hour": 22, "far": 9, "high": 1.8, "from": -50, "turn": 80 }
+]

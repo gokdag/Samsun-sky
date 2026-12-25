@@ -45,6 +45,7 @@ The camera sits at the origin of render space and the world moves around it. Pos
 | decks | `decks.py` | decks, piers, embankments, walls, cuttings and tunnel tubes |
 | airport | `airport.py`, `airfields.py`, `craft.py` | Samsun-Çarşamba airport and the airfield of Samsun |
 | landmarks | `landmarks.py`, `sites.py`, `parts.py` | the landmarks, modelled one by one; `own.py` lists the outlines they stand on |
+| monument | `monument/build.py` | the statues, from sculpted parts to levels of detail and pictures, in `public/data/monuments` ([how](#statues)) |
 | models | `models.py`, `movers.py` | all of these cut into tiles, the lights, and the models of what moves |
 | detail | `detail.py` | 2.5 m canopy, shoreline, roads, land cover |
 | places | `places.py` | names, district borders, overview map |
@@ -89,6 +90,19 @@ What people built in a shape of its own is not in the landscape tiles. Bridges, 
 - **The airport** is laid out in the frame of its runway from the published dimensions. Its plane is worked into the height pyramid, because the terrain model waves by 0.3 m there.
 - **Landmarks** are functions in a local frame. Each says where its measures come from and what is assumed. Windows, cornices, arches and leaded domes are geometry; stone, tiles and planks are drawn by the shader.
 
+### Statues
+
+The Statue of Honour, Atatürk on the Bandırma and the group on the Tütün İskelesi are looked at from a metre away. They are files of their own in `public/data/monuments`, made by `pipeline/monument/` and drawn by `src/world/Monuments.ts`.
+
+- **The sculpted parts** have some fifty million triangles together: skin, single locks of the mane, straps, seams, letters. They are not in the repository. The Statue of Honour was fitted to photographs whose cameras had been solved ([how close it comes](GEO_ACCURACY.md#statue-of-honour)).
+- **From part to file** (`build.py`, `asset.py`): cloth is pressed down a little under flaps, cords and belts, so that it does not come through them later. What other parts cover is dropped; the rest is simplified to four levels within a given error, eyes and lips finer than a coat. The surface is cut into charts and unfolded onto one picture for each set (`atlas.py`). A chart that comes to lie on itself is taken apart, or two places would share their texels and a coat would look torn. That picture holds the fine shape as a direction for every texel, together with the share of the sky that it sees. A second one holds colour, or how far the lamps reach.
+- **Four sets make the monument** (horse, rider, plates, stone). Each is lit with the others standing around it, so the saddle darkens the back of the horse.
+- **Levels** follow the size of a triangle on the screen, about 7 square pixels. The coarsest level of everything is loaded at the start. The fine ones come within 1.6 km and are given up again beyond 6 km, with their pictures and shadow maps. If a file cannot be had, it is asked for three more times; after that the place stays coarse.
+- **Every statue has a shadow map of its own**, 2 to 3 thousand texels wide and fitted to what the sun sees of it. Statues do not move, so it is drawn again only when the sun has moved. It is drawn from the finest level. A coarser level lies partly behind that one, so each asks the map from further off than it strays, or it would be covered with false shade. The map does not know the fine shape in the pictures, so where the sun only grazes a surface its light fades out before single triangles fall in and out of the shade. The deck, the planks or the paving around the nearest statue take its shade from the same map: the wide maps have texels of 15 cm, too coarse for boots.
+- **Materials** (`monuments.glsl.ts`): bronze with its patina in the hollows and bare metal on the edges, stone, skin with light under its surface, wool with its twill, leather, gold thread, lambskin, eyes. Brows, moustaches and lashes are tufts of single hairs on the finest level.
+- **The group on the pier**: Mustafa Kemal Pasha has a file of his own and the head from the ship. His 18 companions are put together from six bodies and nine heads (`pier.py`). Each is stored once and drawn as often as it stands there, every figure with the level that its own distance asks for.
+- **At night** the masts and ground lights around the Statue of Honour light it, its pedestal and the beds. On the left they stand where photographs of 2021 to 2023 show them; the right side is the mirror image (`lamps.py`). What each lamp cannot reach was worked out beforehand.
+
 ## Streaming (`src/data/`)
 
 `Quadtree.ts` walks the tile tree every frame and asks `TileStore.ts` for what the view needs. Priority is distance in units of tile size. Tiles behind the rider load too, but last.
@@ -105,7 +119,8 @@ Missing tiles never leave holes: a patch shows the best ancestor that is present
 - **Trees** stand where the canopy height map has a crown top, at the measured height. Dense stands between resolved crowns are filled at the measured height of the canopy. Where a level canopy shows no crown tops at all, positions are drawn by lot, because any fixed order would plant visible rows. Near trees are leaf-card meshes, far trees are view-dependent billboards baked from the same meshes.
 - **Buildings** are extruded from footprints in a worker, with roofs, floors and windows drawn by the shader. Minarets and domes mark buildings tagged as mosques. After sunset some windows light up; which ones is invented.
 - **Undergrowth** (reeds, grass, herbs) grows within 210 m of the rider (default quality) according to land cover.
-- **Structures** (`Structures.ts`) share one shader with 24 materials, from asphalt with lane markings to thatch. Railings and fences are thinner than a pixel most of the time, so they are blended over the finished picture instead of flickering. Inside a tunnel the light of the sky fades with the distance from the mouth, the lamps take over, and the eye takes a moment to adapt.
+- **Structures** (`Structures.ts`) share one shader with 25 materials, from asphalt with lane markings to thatch. Railings and fences are thinner than a pixel most of the time, so they are blended over the finished picture instead of flickering. Inside a tunnel the light of the sky fades with the distance from the mouth, the lamps take over, and the eye takes a moment to adapt.
+- **Statues** (`Monuments.ts`, `monument.worker.ts`, `monuments.glsl.ts`): see [Statues](#statues).
 - **Lights** (`Lamps.ts`): runway and approach lights with their real colours and directions, obstacle lights, and lighthouses that flash in their real rhythm.
 - **What moves** (`Movers.ts`): flags and windsocks hang or fly according to the wind at their height, wind turbines turn with it, the cable car runs. The birds, water buffaloes and horses of the delta are copies of a few models whose movement is calculated in the shader.
 

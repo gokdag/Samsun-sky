@@ -3,7 +3,7 @@
 osm.py copies the outlines of WAYS from the map extract; buildings.py leaves out every building whose middle lies within
 one of the circles of REPLACED (x, z, radius in app metres).
 """
-import functools, os, pickle, sys
+import functools, math, os, pickle, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 import config as C
@@ -30,6 +30,28 @@ REPLACED = [
     # cable car stations, bird sanctuary: cafe, toilets, both towers
     (27089.4, -8679.3, 12), (26996.9, -8370.9, 10), (2958.6, -47265.8, 10), (2965.2, -47293.7, 8), (2958.4, -47279.1, 8), (5582.4, -45643.9, 12),
 ]
+
+# Ground known better than the terrain model has it: x, z, metres it rises per metre, towards which bearing, full weight within, none beyond.
+# Park round the Statue of Honour: nineteen photographers stood on its paving, 8 to 47 m away on all sides. Their eye levels, solved from what the pictures show of the monument,
+# lie on a plane that rises by 1.6 % to the south-south-west (spread 0.26 m); the terrain model rises by 6 %. The level in the middle stays the model's own.
+LEVELLED = [(28184.936, -5053.282, .016, 203, 36, 80)]
+# Atatürk Parkı (map relation 6342482) as far as 64 m from the statue, and the basin of its fountain: metres east and south of it
+HONOUR_PARK = [(-56.6, -16.5), (-33.2, 8.6), (22.1, 55.7), (61.7, 16.6), (63.7, 6.3), (63.7, -5.9), (38.6, -37.1), (22.4, -59.9), (18.6, -61.2), (6.3, -63.7), (-6.3, -63.7), (-18.6, -61.2), (-30.2, -56.4), (-40.6, -49.5), (-49.5, -40.6),
+               (-53.2, -35.6), (-56.4, -30.2), (-60.5, -20.7)]
+HONOUR_BASIN = (25.6, 26.6, 3.9)
+# Its evergreen trees are magnolias (photographs of 2004 to 2023), which the map of leaf types takes for conifers; round the statue itself no tree stands (metres)
+HONOUR_OPEN = 17.5
+
+
+def lay(a, m):
+    """Work these planes into the 20 m posts `a` of mosaic m. Changes `a` and returns the largest change."""
+    out = 0.0
+    for x, z, rise, to, r0, r1 in LEVELLED:
+        j, i = (x + C.ORIGIN_E - m.west) / m.res, (m.north - C.ORIGIN_N + z) / m.res; k = int(r1 / m.res) + 2; q = np.s_[int(i) - k:int(i) + k + 2, int(j) - k:int(j) + k + 2]
+        I, J = np.mgrid[q]; e, n = (J - j) * m.res, (i - I) * m.res; d = np.hypot(e, n); w = a[q]; t = np.clip((d - r0) / (r1 - r0), 0, 1); on = d < 30
+        up = rise * (e * math.sin(math.radians(to)) + n * math.cos(math.radians(to))); y = w[on].mean() - up[on].mean() + up; new = w + (y - w) * (1 - t * t * (3 - 2 * t)); out = max(out, float(np.abs(new - w).max())); a[q] = new
+    return out
+
 
 # Bridges that landmarks.py builds itself, and spans of others where they are known (metres).
 WALKS = (1157135325, 888351777)                                  # boardwalks in the bird sanctuary

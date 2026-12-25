@@ -45,15 +45,27 @@ export interface Pictures {
   hair: Record<string, Texture>;
 }
 
-export async function picture(url: string, anisotropy: number): Promise<Texture> {
-  const res = await fetch(url);
+export async function picture(url: string, anisotropy: number, most = Infinity, priority: RequestPriority = 'auto'): Promise<Texture> {
+  const res = await fetch(url, { priority });
   if (!res.ok) throw new Error(`${url}: ${res.status}`);
-  const t = new Texture(await createImageBitmap(await res.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }));
+  const blob = await res.blob();
+  const as: ImageBitmapOptions = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' };
+  let image = await createImageBitmap(blob, as);
+  if (image.width > most) {
+    image.close();
+    image = await createImageBitmap(blob, { ...as, resizeWidth: most, resizeHeight: most, resizeQuality: 'high' });
+  }
+  const t = new Texture(image);
   t.flipY = false;
   t.colorSpace = NoColorSpace;
   t.minFilter = LinearMipmapLinearFilter;
   t.anisotropy = anisotropy;
   t.needsUpdate = true;
+  // the graphics card has it now: 16 MB of the page's memory for a picture of 2048 pixels
+  t.onUpdate = () => {
+    image.close();
+    t.onUpdate = null;
+  };
   return t;
 }
 

@@ -165,8 +165,8 @@ function conifer(variant: number, detail: number): BufferGeometry {
   const fir = variant === 4;
   const R = rng(4200 + variant * 31);
   const b = new Builder();
-  const whorls = [9, 18, 26][detail];
-  const per = [6, 9, 11][detail];
+  const whorls = [11, 18, 26][detail];
+  const per = [5, 9, 11][detail];
   const inv = 1 / (fir ? 5.2 : 4.4);
   const base = fir ? 0.1 : 0.32;
   b.limb([0, -0.03, 0], [0, 0.55, 0], 0.07, 0.04, detail ? 6 : 4, 1, 0.1);
@@ -174,7 +174,7 @@ function conifer(variant: number, detail: number): BufferGeometry {
   for (let w = 0; w < whorls; w++) {
     const t = (w + 0.35) / whorls;
     const y = base + (0.965 - base) * t;
-    const len = (fir ? 1.02 * (1 - t) ** 0.82 + 0.05 : Math.sin(Math.min(1, t * 1.05 + 0.22) * Math.PI) ** 0.62) * (0.86 + 0.28 * R());
+    const len = (fir ? 1.02 * (1 - t) ** 0.82 + 0.05 : Math.sin((0.24 + 0.7 * t) * Math.PI) ** 0.62 * (1 - 0.45 * t ** 5)) * (0.86 + 0.28 * R());
     const n = Math.max(3, Math.round(per * (1 - t * 0.45)));
     const off = R() * 6.28;
     for (let i = 0; i < n; i++) {
@@ -184,7 +184,8 @@ function conifer(variant: number, detail: number): BufferGeometry {
       const d: V3 = [Math.cos(a), 0, Math.sin(a)];
       const c: V3 = [d[0] * L * 0.52, y + droop * L * 0.5 * inv + (R() - 0.5) * 0.02, d[2] * L * 0.52];
       const half = L * 0.55;
-      const roll = (R() - 0.5) * 0.9;
+      // the coarse form has no upright sprays: its few plates stand on edge by turns, or the tree would be a pagoda seen from the side
+      const roll = detail ? (R() - 0.5) * 0.9 : (i % 2 ? 1 : -1) * (0.6 + 0.4 * R());
       const width = half * (fir ? 0.62 : 0.78) + 0.05;
       const across: V3 = [-d[2] * width * Math.cos(roll), Math.sin(roll) * width * inv, d[0] * width * Math.cos(roll)];
       const ao = 0.34 + 0.34 * t + 0.24 * Math.min(1, L);
@@ -192,8 +193,9 @@ function conifer(variant: number, detail: number): BufferGeometry {
       if (detail && i % 2 === 0) b.card([c[0] * 0.8, c[1] - 0.012, c[2] * 0.8], [-d[2] * 0.02, width * inv * 1.1, d[0] * 0.02], [d[0] * half * 0.9, droop * half * inv, d[2] * half * 0.9], norm([d[0], 0.35, d[2]]), ao * 0.85, 2, 0.3 + 0.5 * t);
     }
   }
-  b.card([0, 0.955, 0], [0.09, 0, 0], [0, 0.045, 0], [0.4, 0.8, 0.2], 0.95, 2, 1);
-  b.card([0, 0.955, 0], [0, 0, 0.09], [0, 0.045, 0], [-0.2, 0.8, 0.4], 0.95, 2, 1);
+  // the leader: upright sprays that close the gap above the last whorl
+  const [mid, half, wide] = fir ? [0.9, 0.1, 0.13] : [0.93, 0.07, 0.2];
+  for (const [x, z] of [[1, 0], [0, 1], [0.7, -0.7]]) b.card([0, mid, 0], [x * wide, 0, z * wide], [0, half, 0], [0.4 * z, 0.7, 0.4 * x], 0.9, 2, 1);
   return b.build();
 }
 

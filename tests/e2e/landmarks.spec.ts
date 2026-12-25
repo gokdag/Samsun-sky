@@ -21,7 +21,7 @@ test('offers the sights of Samsun as take-off places', async ({ sky }) => {
   await sky.page.getByRole('tab', { name: /^(Ünlü yerler|Landmarks)$/ }).click();
   await expect(sky.page.getByRole('tab', { name: /^(Ünlü yerler|Landmarks)$/ })).toHaveAttribute('aria-selected', 'true');
   const famous = await names();
-  expect(famous).toHaveLength(13);
+  expect(famous).toHaveLength(14);
   expect(famous.filter((n) => nature.includes(n))).toEqual([]);
   // the list can be left again, and the keyboard reaches both
   await sky.page.getByRole('tab', { name: /^(Doğa|Landscapes)$/ }).focus();
@@ -41,6 +41,12 @@ test('offers the sights of Samsun as take-off places', async ({ sky }) => {
 
 test('shows the ship in the harbour with its name', async ({ sky }) => {
   await sky.takeOff('bandirma');
+  // the ride begins on deck, and names stand only over what is further off than 120 m: look from 250 m away
+  await sky.page.evaluate(() => {
+    const { app, lonLatToWorld } = globalThis.__sky;
+    const { x, z } = lonLatToWorld(36.34186, 41.29306);
+    app.flight.place(x, 17, z, (268 * Math.PI) / 180, 5);
+  });
   await expect(sky.page.locator('.tag.landmark', { hasText: 'Bandırma Vapuru' })).toBeVisible();
   const r = await sky.page.evaluate(() => {
     const { app } = globalThis.__sky;

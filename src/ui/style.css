@@ -134,7 +134,7 @@ h3 { margin: 0 0 8px; font-size: 15px; font-weight: 600; color: var(--soft); }
 .spots { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .spots li { border-bottom: 1px solid var(--line); }
 .spots button { width: 100%; display: grid; grid-template-columns: 170px 1fr 54px; gap: 11px; padding: clamp(4px, 0.85vh, 8px) 6px clamp(5px, 0.95vh, 9px) 0; align-items: baseline; }
-.spots:has(li:nth-child(11)) button { padding-block: clamp(2px, 0.6vh, 8px) clamp(3px, 0.7vh, 9px); } /* a long list takes no more room than one of ten */
+.spots:has(li:nth-child(11)) button { padding-block: clamp(2px, 0.46vh, 8px) clamp(3px, 0.56vh, 9px); } /* a long list takes no more room than one of ten */
 .spots button:hover { background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.1)); }
 .spots b { font-weight: 700; }
 .spots span { font-size: 15px; color: var(--soft); }
@@ -163,6 +163,7 @@ kbd { font: 600 15px/1.2 var(--sans); padding: 2px 8px 3px; border: 1px solid rg
 .sources span { font-size: 14px; color: var(--soft); }
 .sources a { color: #fff; text-underline-offset: 4px; text-decoration-color: rgb(255 255 255 / 0.35); }
 .sources small { font-size: 14px; color: var(--soft); }
+.sources small a { color: inherit; }
 .legal { margin: 16px 0 0; max-width: 62ch; font-size: 14px; line-height: 1.5; color: var(--soft); }
 
 .menu[data-page='map'] { background: rgb(11 29 40 / 0.96); overflow: hidden; }

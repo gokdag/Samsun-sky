@@ -14,7 +14,7 @@ from shapely.ops import unary_union
 import config as C
 
 KIND = dict(PLASTER=0, CONCRETE=1, ROAD=2, GRASS=3, STONE=4, STEEL=5, GLASS=6, LAMP=7, LINING=8, LEAD=9, WOOD=10, BRONZE=11,
-            RAIL=12, RUNWAY=13, PANEL=14, TILE=15, FACADE=16, SOFFIT=17, EARTH=18, SIGN=19, FENCE=20, THATCH=21, PAVING=22, HIDE=23)
+            RAIL=12, RUNWAY=13, PANEL=14, TILE=15, FACADE=16, SOFFIT=17, EARTH=18, SIGN=19, FENCE=20, THATCH=21, PAVING=22, HIDE=23, LEAF=24)
 HUG = 64           # added to the kind: lies on the ground and must win against it at any distance
 FLOOD = 253        # as open sky: outside, and lit by floodlights at night
 STRIDE = 24
@@ -184,9 +184,9 @@ class Mesh:
         """f(points, normals) -> colours, for models from distance fields."""
         s.parts = [(p, n, k, uv, f(p, n), sky, i, g) for p, n, k, uv, col, sky, i, g in s.parts]; return s
 
-    def flood(s):
-        """Lit by floodlights at night."""
-        s.parts = [(p, n, k, uv, col, np.where(sky >= 255, FLOOD, sky), i, f) for p, n, k, uv, col, sky, i, f in s.parts]; return s
+    def flood(s, share=lambda p: 1.0):
+        """Lit by floodlights at night; share: how much of that light the points get, 0 to 1 (stored in halves)."""
+        s.parts = [(p, n, k, uv, col, np.where(sky >= 255, FLOOD + 2 - np.round(2 * np.clip(share(p), 0, 1)).astype(int), sky), i, f) for p, n, k, uv, col, sky, i, f in s.parts]; return s
 
     @property
     def triangles(s): return sum(len(q[6]) for q in s.parts)

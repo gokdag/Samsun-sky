@@ -15,8 +15,19 @@ export const CREDITS: { what: { tr: string; en: string }; name: string; by: stri
   { what: { tr: 'Havalimanının ölçüleri', en: 'Dimensions of the airport' }, name: 'AIP Türkiye 2026, LTFH', by: 'DHMİ', licence: 'facts only', url: 'https://www.dhmi.gov.tr/AIPDocuments/LT_AD_2_LTFH_en.pdf' },
   { what: { tr: 'Zemin dokuları', en: 'Ground textures' }, name: 'Poly Haven', by: 'Poly Haven contributors', licence: 'CC0', url: 'https://polyhaven.com' },
   { what: { tr: 'Oyuncuların ve seyircilerin bedenleri', en: 'Bodies of players and spectators' }, name: 'MakeHuman base mesh and system assets', by: 'MakeHuman Community', licence: 'CC0', url: 'https://github.com/makehumancommunity/mpfb2' },
+  { what: { tr: 'Onur Anıtı (kendi modelimiz)', en: 'Statue of Honour (our own model)' }, name: 'Heinrich Krippel, 1931', by: 'Measured in photographs from Wikimedia Commons', licence: 'public domain in Türkiye and the EU since 2016', url: 'https://www.biographien.ac.at/oebl/oebl_K/Krippel_Heinrich_1883_1945.xml' },
+  { what: { tr: 'Anıttaki atın yapıldığı model (değiştirildi)', en: 'Model the horse of the monument is based on (changed)' }, name: 'Horse running', by: 'Verena Stabel (Verena Boeck)', licence: 'CC BY 4.0', url: 'https://sketchfab.com/3d-models/horse-running-cd75d662c61e47be9b7eed198bbc4653' },
+  { what: { tr: 'Atatürk yüzlerinin yapıldığı model (değiştirildi)', en: 'Model the faces of Atatürk are based on (changed)' }, name: 'Atatürk Büstü', by: 'tansusayiner', licence: 'CC BY 4.0', url: 'https://sketchfab.com/3d-models/ataturk-bustu-c065f9e7d834429693f69a3d46471af5' },
+  { what: { tr: '1919 figürlerinin bedenleri ve elleri', en: 'Bodies and hands of the figures of 1919' }, name: 'Human Base Meshes', by: 'Blender Studio', licence: 'CC0', url: 'https://www.blender.org/download/demo-files/' },
   { what: { tr: 'Yazı tipleri', en: 'Typefaces' }, name: 'Sofia Sans, Source Serif 4', by: 'The Sofia Sans Project Authors, Adobe', licence: 'OFL 1.1', url: 'https://openfontlicense.org' },
 ];
+/** Where the licences can be read; a licence named above becomes a link to its text. */
+export const LICENCES: Record<string, string> = {
+  'CC BY 4.0': 'https://creativecommons.org/licenses/by/4.0/',
+  CC0: 'https://creativecommons.org/publicdomain/zero/1.0/',
+  'ODbL 1.0': 'https://opendatacommons.org/licenses/odbl/1-0/',
+  'OFL 1.1': 'https://openfontlicense.org/open-font-license-official-text/',
+};
 /** Required by the licences: the data were changed, and the Copernicus programme is not liable. */
 export const LEGAL: { tr: string; en: string } = {
   tr: 'Bütün veriler bu proje için yeniden izdüşürüldü, örneklendi ve birleştirildi. Copernicus programından kanunen veya yetki devriyle sorumlu kuruluşlar, Copernicus WorldDEM-30 verisinin kullanımından doğan hiçbir sorumluluğu üstlenmez.',

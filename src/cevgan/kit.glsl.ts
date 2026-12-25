@@ -75,9 +75,14 @@ uniform sampler2D uNoise; uniform vec4 uAirHere;
 uniform sampler2DShadow uFigShadow; uniform mat4 uFigMat; uniform vec4 uFigInfo;    // place in the atlas -> 0..1; its rectangle: x0, y0, size x, size y
 uniform vec4 uKey;           // towards the light the atlas is drawn for, and which bank it is (-1: the sun)
 struct Surface { vec3 alb, n, tint; float rough, f0, wool, thin, ao; };
+#ifdef HUG
+uniform vec2 uHug;           // how far off the surface, and towards the light, the map is asked: metres
+#else
+const vec2 uHug = vec2(0.012, 0.008);
+#endif
 float figureShadow(vec3 rel, vec3 n) {
   if (uFigInfo.z <= 0.0) return 1.0;
-  vec3 q = (uFigMat * vec4(rel + n * (dot(n, uKey.xyz) < 0.0 ? -0.012 : 0.012) + uKey.xyz * 0.008, 1.0)).xyz; if (any(lessThan(q.xy, vec2(0.004))) || any(greaterThan(q.xy, vec2(0.996)))) return 1.0;
+  vec3 q = (uFigMat * vec4(rel + n * (dot(n, uKey.xyz) < 0.0 ? -uHug.x : uHug.x) + uKey.xyz * uHug.y, 1.0)).xyz; if (any(lessThan(q.xy, vec2(0.004))) || any(greaterThan(q.xy, vec2(0.996)))) return 1.0;
   vec2 t = 1.0 / vec2(textureSize(uFigShadow, 0)), c = uFigInfo.xy + q.xy * uFigInfo.zw, lo = uFigInfo.xy + t, hi = uFigInfo.xy + uFigInfo.zw - t; float s = 0.0;
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) s += texture(uFigShadow, vec3(clamp(c + vec2(x, y) * t * 1.3, lo, hi), q.z));
   return s / 9.0;

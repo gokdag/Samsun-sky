@@ -37,9 +37,9 @@ S = {}
 
 def models():
     """Modelled bridges (ids of their ways), how high trees may grow below or beside them, and ground that models pave."""
+    import own
     path = lambda n: os.path.join(C.WORK, n + ".pkl"); ways, a, b, w, top, paved, squares, walks, mouths = set(), [], [], [], [], [], [], [], []
     if os.path.exists(path("roads3d")):
-        import own
         ways |= set(own.BUILT); walks = [own.outline(k) for k in own.WALKS]
         E = pickle.load(open(path("roads3d"), "rb"))[0]; joint = collections.Counter(v for e in E if e.tunnel for v in e.ends)
         for e in E:
@@ -59,7 +59,8 @@ def models():
             for m in [q[0] for q in r["sites"].values()] if isinstance(r, dict) else [r]: paved += [g for g, k in m.paved if k == 7]; squares += [g for g, k in m.paved if k == PAVED]
     en = lambda p: np.stack([np.asarray(p)[..., 0] + C.ORIGIN_E, C.ORIGIN_N - np.asarray(p)[..., 1]], -1); walks = [(shapely.linestrings(en(p)), 2.4, 7, False) for p in walks]; paved, squares = ([shapely.transform(g, en) for g in q] for q in (paved, squares))
     under = shapely.buffer(shapely.linestrings(np.stack([en(np.concatenate(a)), en(np.concatenate(b))], 1)), np.concatenate(w), cap_style="square") if a else np.zeros(0, object)
-    S.update(ways=ways, walks=walks, under=under, top=np.concatenate(top) if a else np.zeros(0), ut=shapely.STRtree(under), paved=paved, vt=shapely.STRtree(paved), squares=squares, mouths=np.array([(C.ORIGIN_E + x, C.ORIGIN_N - z, d) for x, z, d in mouths]).reshape(-1, 3))
+    x, z = own.LEVELLED[0][:2]; broad = shapely.Polygon(en([(x + a, z + b) for a, b in own.HONOUR_PARK])); at = shapely.Point(en((x, z)))
+    S.update(broad=broad, open=at.buffer(own.HONOUR_OPEN), mown=broad.intersection(at.buffer(60)), ways=ways, walks=walks, under=under, top=np.concatenate(top) if a else np.zeros(0), ut=shapely.STRtree(under), paved=paved, vt=shapely.STRtree(paved), squares=squares, mouths=np.array([(C.ORIGIN_E + x, C.ORIGIN_N - z, d) for x, z, d in mouths]).reshape(-1, 3))
 
 
 def shortened(g, w):
@@ -222,7 +223,7 @@ def tile(q):
     best, cls = np.zeros((M, M), "f4"), np.full((M, M), GRASS, "u1")
     for k in np.unique(c10):
         if k: m = up4(ndi.gaussian_filter((c10 == k).astype("f4"), 0.7)); u = m > best; best[u] = m[u]; cls[u] = k
-    dlt = g10(G.cache("landcover", "dlt_*.tif")); con = up4(ndi.gaussian_filter((dlt == 2).astype("f4"), 0.8)); bro = up4(ndi.gaussian_filter((dlt == 1).astype("f4"), 0.8)); conifer = con > np.maximum(bro, 0.25)
+    dlt = g10(G.cache("landcover", "dlt_*.tif")); con = up4(ndi.gaussian_filter((dlt == 2).astype("f4"), 0.8)); bro = up4(ndi.gaussian_filter((dlt == 1).astype("f4"), 0.8)); conifer = con > np.maximum(bro, 0.25); conifer &= ~ras(S["broad"])
     for k in S["pt"].query(box):
         g, v = S["polys"][k]
         if v < 0: continue
@@ -230,7 +231,7 @@ def tile(q):
         cls[m & ((cls != 1) if v in (SAND, ROCK, BARE) else True)] = v
 
     # canopy --------------------------------------------------------------------------------------------------
-    can = canopy(west, north); fb = S["fb"]
+    can = canopy(west, north); fb = S["fb"]; can[ras(S["open"])] = 0
     ids = np.nonzero((fb[:, 1] > west) & (fb[:, 0] < west + M * RES) & (fb[:, 3] > north - M * RES) & (fb[:, 2] < north))[0]
     if len(ids):
         xy, st = S["fp"]["xy"], S["fp"]["start"]
@@ -267,6 +268,7 @@ def tile(q):
     for lv in (8, 7):
         _, a, w, r, c = L[-1]; w, r = np.clip(w, -200, 200), np.clip(r, -200, 200); L.append((lv, I.box2(a), I.box2(w), I.box2(r), c[1::2, 1::2]))
     if any(r[3] for r in rl) or any(b_[2] for b_ in br): L[0] = (9, *(v[p, p] for v in cover(can.copy(), cls.copy(), *ways(True))))
+    mown = ras(S["mown"])[p, p] & (L[0][1] == 0); L[0][4][mown] = L[0][4][mown] & 240 | PAVED          # no wild grass where landmarks.py lays a lawn
     size = np.zeros(4, int); cnt = 0
     for lv, a, w, r, c in L:
         n = a.shape[0] // 512; tx = RES * 2 ** (9 - lv)

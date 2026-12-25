@@ -1,20 +1,21 @@
 # Performance
 
-Measured on one computer on 23 December 2026, with the live weather, the bridges, the airport and the landmarks built in. Older figures say so. The tools are in `tools/`, so every figure can be measured again. All but one of them switch the live weather off, so that the sky is the same every time.
+Measured on one computer on 23 December 2026, with the live weather, the bridges, the airport and the landmarks built in; the statues, the landmarks and the start on 25 December 2026. Older figures say so. The tools are in `tools/`, so every figure can be measured again. All but one of them switch the live weather off, so that the sky is the same every time.
 
 ## In short
 
 | | Result |
 |---|---|
 | 60 Hz, 1920 × 1080, all four quality levels | 60 pictures per second over all six landscapes of the tour, no picture missed |
-| All thirteen places in the tab "Landmarks" at High | 60 pictures per second, no picture missed |
+| All fourteen places in the tab "Landmarks" at High | 60 pictures per second, no picture missed |
+| Around the Statue of Honour, the Bandırma and the pier, from 4 to 14 m, day and night, High | 60 pictures per second, longest gap 20.6 ms |
 | Flying beside a player and with the match camera, day and night, High | 60 pictures per second, longest gap 16.8 ms |
 | The tour at High in rain, snow or broken clouds, before the landmarks | 60 pictures per second, one single gap of 30 ms in rain |
 | Built-in 120 Hz display, High (the default), before the live weather | 120 pictures per second, evenly spaced |
 | Built-in 120 Hz display, Very high, before the live weather | an even 60 pictures per second at reduced resolution |
 | Safari's engine, High | 60 pictures per second over all six landscapes and 59 to 60 at the landmarks, landscape complete after 3.5 s, or 5.8 s the first time |
-| Start with an empty cache, files on the same computer | menu after 0.8 s, landscape complete after 2.7 s |
-| Download for the start | about 54 MB at High, 33 MB at Low |
+| Start with an empty cache, files on the same computer | menu after 0.9 s, landscape complete after 2.4 to 2.7 s |
+| Download for the start | about 55 MB at High, 33 MB at Low |
 | Memory after 7,342 loaded tiles | no growth |
 
 ## The computer
@@ -46,12 +47,11 @@ With `famous` as its last argument, `flybench.mjs` takes off from the places in 
 | High, window 1920 × 1080 | |
 |---|---|
 | Pictures per second | 60 at every place |
-| 99 % within, longest gap | 19.1 ms |
-| GPU | 8.1 ms (bird sanctuary) to 12.3 ms (flag pole of Kavak, with 151,000 trees around it) |
-| CPU | 1.0–2.1 ms |
+| Longest gap | 23.7 ms at the stadium, at most 20 ms elsewhere |
+| GPU | 6.6 ms (beside a player in the stadium) to 13.0 ms (above the stadium) |
+| CPU | 1.8–2.8 ms |
+| Drawn resolution | full, 1920 × 1080 |
 | Place ready after | 0.5–2.5 s |
-
-These figures are from before the match. With it, all thirteen places were flown again: 60 pictures per second everywhere, longest gap 27 ms at the stadium and at most 21 ms elsewhere, GPU 8.9 to 13.1 ms. At the airport and the tunnel the resolution was at 90 % that time.
 
 What the structures cost was measured in turns with the same view without them, as still pictures of 1600 × 900: 0.5 to 0.6 ms of GPU time over the city, at a viaduct, the airport and the ship, 0.4 ms at the stadium, and nothing measurable over forest, delta and sea.
 
@@ -147,6 +147,24 @@ The tour was flown again with the match built in, in turns with the version befo
 
 On battery at 20 % Chrome drew 30 pictures per second on the tour. On mains power it was 60 again.
 
+## With the statues
+
+`statues.mjs` circles slowly around each group for six seconds, close enough to look into the faces. High, window 1920 × 1080, drawn at full resolution:
+
+| | Pictures per second | Longest gap | CPU, median and highest | GPU |
+|---|---|---|---|---|
+| Statue of Honour from 14 m, afternoon | 60 | 18.3 ms | 1.6 and 3.0 ms | 11.8 ms |
+| Statue of Honour from 6 m, afternoon | 60 | 18.1 ms | 1.9 and 2.7 ms | 12.2 ms |
+| Statue of Honour from 14 m, night | 60 | 19.2 ms | 1.8 and 3.5 ms | 8.6 ms |
+| Atatürk on the Bandırma from 5 m, afternoon | 60 | 20.1 ms | 2.0 and 5.0 ms | 10.1 ms |
+| Group on the pier from 9 m, afternoon | 60 | 20.6 ms | 1.9 and 5.1 ms | 8.9 ms |
+| Group on the pier from 4 m, afternoon | 60 | 20.0 ms | 2.0 and 4.5 ms | 10.0 ms |
+| Group on the pier from 9 m, night | 60 | 20.2 ms | 1.8 and 4.4 ms | 6.2 ms |
+
+In Safari's engine, on a Retina window of 1512 × 860, `node tools/webkit.mjs statues` found 60 pictures per second at all seven, longest gap 18 ms. The fine levels were there 2.2 s after the jump to the first place.
+
+At the start only the coarsest levels are loaded, 0.2 MB. The fine ones come within 1.6 km: 33 MB for the Statue of Honour, and 52 MB for the ship and the pier together, which share a head. The tour was flown again with the statues built in: 60 pictures per second on all six legs, longest gap 19.4 ms.
+
 ## Where the GPU time goes
 
 This section is from 22 December, before the live weather and the landmarks. `profile.mjs` draws still views at High and 1920 × 1080 and switches off one feature at a time. The pictures are drawn back to back without a frame limit, which gives longer times than in flight. The figures compare features; they do not predict frame rates. Differences of about 1 ms are noise.
@@ -214,7 +232,7 @@ Without the forced collection the page takes 0.85 to 1.05 GB, because the browse
 
 Safari's engine counts graphics memory towards the page. There the page takes 2.4 to 2.8 GB at High, about 1.8 GB of it graphics memory, 2.2 GB at Medium and 1.8 GB at Low. It stays level: after five rounds of the tour and 6,171 tiles it was no higher than after the first.
 
-The landscape reserves a fixed amount of graphics memory: 443 MB at Low, 631 MB at Medium, 897 MB at High and 1,308 MB at Very high. If the system takes the graphics context away, for example when memory runs out, the app starts again at the same place and asks for less if it happens repeatedly.
+The landscape reserves a fixed amount of graphics memory: 443 MB at Low, 631 MB at Medium, 897 MB at High and 1,308 MB at Very high. The statues come on top while the rider is near them. Worked out from their files, not measured: 146 MB for the Statue of Honour and about 260 MB for the ship and the pier at High. Beyond 6 km they are given up again. If the system takes the graphics context away, for example when memory runs out, the app starts again at the same place and asks for less if it happens repeatedly.
 
 ## Measure again
 
@@ -228,6 +246,16 @@ The same at the landmarks:
 
 ```bash
 node tools/flybench.mjs 1920x1080 high 1.5 1 '' famous
+```
+
+Around the statues, in Chrome and in Safari's engine:
+
+```bash
+node tools/statues.mjs 1920x1080 high 6
+```
+
+```bash
+node tools/webkit.mjs statues
 ```
 
 How long a jump to each take-off place takes:

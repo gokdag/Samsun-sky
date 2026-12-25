@@ -21,6 +21,8 @@ import { Lightning } from './weather/Lightning.ts';
 import { Precipitation } from './weather/Precipitation.ts';
 import { Forest } from './world/Forest.ts';
 import { Lamps } from './world/Lamps.ts';
+import { Monuments } from './world/Monuments.ts';
+import { LAMPS } from './world/monuments.glsl.ts';
 import { Movers } from './world/Movers.ts';
 import { Structures } from './world/Structures.ts';
 import { Terrain } from './world/Terrain.ts';
@@ -57,6 +59,8 @@ export class Engine {
   readonly buildings: Buildings;
   /** Bridges, tunnels, the airport and landmarks. */
   readonly structures: Structures;
+  /** Statues that are looked at from close by. */
+  readonly monuments: Monuments;
   /** Lights that are seen from afar as points. */
   readonly lamps: Lamps;
   /** Flags, cable car, birds, animals, wind turbines. */
@@ -106,7 +110,7 @@ export class Engine {
     const manifest = (await res.json()) as Manifest;
     const e = new Engine(o, manifest);
     e.terrain.uniforms.uGround.value = await loadGround(o.base, e.quality.anisotropy);
-    await Promise.all([e.buildings.init(), e.structures.init(), e.lamps.init(o.base), e.movers.init()]);
+    await Promise.all([e.buildings.init(), e.structures.init(), e.lamps.init(o.base), e.movers.init(), e.monuments.init()]);
     return e;
   }
 
@@ -144,6 +148,14 @@ export class Engine {
       uGround: { value: null },
       uArena: { value: new Vector4(1e6, 1e6, 0, 0) },
       uArenaAxis: { value: new Vector2(...AXIS) },
+      uSpots: { value: Array.from({ length: LAMPS }, () => new Vector4()) },
+      uSpotMid: { value: new Vector4() },
+      uSpotAim: { value: new Vector3() },
+      uSpotBody: { value: new Vector2(1, 1) },
+      uNearShadow: { value: this.objects.uniforms.uObjShadow.value }, // any depth map will do until a statue has drawn its own
+      uNearMat: { value: new Matrix4() },
+      uNearMid: { value: new Vector4() },
+      uNearSize: { value: new Vector4(1, 1, 1, 1) },
     };
     this.terrain = new Terrain(this.store, this.shared);
     this.shared.uCam = this.terrain.uniforms.uCam;
@@ -169,6 +181,7 @@ export class Engine {
     this.objects.add(this.buildings.shadowGroup);
     this.objects.add(this.structures.shadowGroup);
     this.objects.add(this.movers.shadowGroup);
+    this.monuments = new Monuments(this, options.base);
     this.store.onEvict = (t) => this.forest.evict(t);
     this.scene.add(this.forest.group);
     this.undergrowth = new Undergrowth(this.store, this.shared, this.quality.undergrowth, this.quality.samples > 0);

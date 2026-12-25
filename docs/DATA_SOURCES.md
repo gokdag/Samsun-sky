@@ -19,6 +19,7 @@ Downloaded on 22 December 2026 by `pipeline/fetch.py`. Raw files stay in `data-c
 | [WSF 3D v02](https://doi.org/10.1016/j.rse.2021.112877), DLR | estimate of building heights | 90 m | CC BY 4.0 |
 | [Poly Haven](https://polyhaven.com) textures | ground close to the rider: grass, soil, rock, sand, asphalt | 1.3–50 m tiles | CC0 |
 | MakeHuman base mesh with its shapes and rig, from [MPFB](https://github.com/makehumancommunity/mpfb2) (commit 30c159e), and the [MakeHuman system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) | bodies, hair, eyes and skin of the players and spectators in the stadium | | CC0 1.0 |
+| Models that the statue and the figures of 1919 started from | see [Statue and figures](#statue-and-figures) | | CC BY 4.0, CC0 1.0 |
 
 The body data is by the MakeHuman Community (Data Collection AB, Joel Palmius, Jonas Hauquier). CC0 asks for no credit; the app names it all the same. The programs MakeHuman and MPFB are under other licences, and none of their code is used.
 
@@ -55,7 +56,7 @@ Only facts were taken from these pages: dimensions, dates, places. No text, draw
 | Flag pole of Kavak | [Haberler](https://www.haberler.com/2-bin-metrekarelik-turk-bayragi-samsun-da-11791499-haberi/), [Yeni Şafak](https://www.yenisafak.com/foto-galeri/gundem/turkiyenin-en-buyuk-bayragi-samsunda-dalgalaniyor-2-ayda-bir-degistiriliyor-2036735) |
 | Bandırma | [Wikipedia](https://en.wikipedia.org/wiki/SS_Band%C4%B1rma), [Vikipedi](https://tr.wikipedia.org/wiki/Band%C4%B1rma_Vapuru); its new place: [DHA](https://www.dha.com.tr/yerel-haberler/samsun/bandirma-gemi-muzesi-karadan-yurutuldu-2908241), [Hürriyet Daily News](https://www.hurriyetdailynews.com/amp/bandirma-ferry-makes-overland-journey-to-ataturks-landing-site-224292) |
 | Büyük Cami | [thesis of Atatürk Üniversitesi](https://eski.atauni.edu.tr/yuklemeler/32ae9beb68b208142bf7385523ec739e.pdf), pp. 144–151 |
-| Onur Anıtı | [Wikipedia](https://en.wikipedia.org/wiki/Statue_of_Honor) |
+| Onur Anıtı | K. Osma in [Erdem 11/33](https://dergipark.org.tr/tr/download/article-file/687322) and in [Cumhuriyet Dönemi Anıt Heykelleri](https://isteataturk.com/g/icerik/Ataturk-Heykeli-Samsun/1554), [Vikipedi](https://tr.wikipedia.org/wiki/Onur_An%C4%B1t%C4%B1_(Samsun)), [Province of Samsun](https://samsun.ktb.gov.tr/TR-216768/onur-aniti.html); restoration of 2026: [Haber Expres](https://www.haberexpres.com.tr/samsun-da-onur-aniti-restorasyonu-tamamlandi/173883); all else measured in [photographs](#statue-and-figures) |
 | Amazon monument and lions | [Dünya](https://www.dunya.com/gundem/amazonlar-koylerine-yerlesti-haberi-182894) |
 | 19 Mayıs Stadium | [StadiumDB](https://stadiumdb.com/stadiums/tur/samsun_19_mayis_stadyumu), [Wikipedia](https://en.wikipedia.org/wiki/Samsun_19_May%C4%B1s_Stadium) |
 | Sheraton | [Wikipedia](https://en.wikipedia.org/wiki/Sheraton_Hotel_Samsun) |
@@ -64,11 +65,46 @@ Only facts were taken from these pages: dimensions, dates, places. No text, draw
 | Çetinkaya Bridge | [Samsun municipality](https://samsun.bel.tr/samsunda-yasam/gezilecek-yerler/cetinkaya-koprusu), [Bafra municipality](https://bafra.bel.tr/Sayfa/5fc0a52cfdcac104104ae405/Cetinkaya-Koprusu) |
 | Old bridge of Çarşamba | [Province of Samsun](https://samsun.ktb.gov.tr/TR-216919/tarihi-carsamba-koprusu.html), [Vikipedi](https://tr.wikipedia.org/wiki/Tarihi_%C3%87ar%C5%9Famba_K%C3%B6pr%C3%BCs%C3%BC) |
 | Bird sanctuary | [Wikipedia](https://en.wikipedia.org/wiki/K%C4%B1z%C4%B1l%C4%B1rmak_Delta), [TRT Haber](https://www.trthaber.com/haber/yasam/kus-cenneti-dogal-yasam-alaniyla-ilgi-cekiyor-378316.html), [Son Dakika](https://www.sondakika.com/guncel/haber-koruma-calismalari-kizilirmak-deltasi-nda-saz-20549330/) on the purple swamphen |
-| Tütün İskelesi | [Haber7](https://www.haber7.com/seyahat/haber/2976325-milli-mucadelenin-ilk-adimlarinin-atildigi-kurtulus-yolu) |
+| Tütün İskelesi | [Haber7](https://www.haber7.com/seyahat/haber/2976325-milli-mucadelenin-ilk-adimlarinin-atildigi-kurtulus-yolu); who landed: [Province of Samsun](https://samsun.ktb.gov.tr/TR-280858/ataturk39le-samsuna-cikanlar.html) |
+| Uniforms of 1919 | see [Statue and figures](#statue-and-figures) |
 | Amisos cable car | [Wikipedia](https://en.wikipedia.org/wiki/Samsun_Amisos_Hill_Gondola) |
 | Wind turbines | [thewindpower.net](https://www.thewindpower.net/windfarm_en_15391_alize.php), [Global Energy Monitor](https://gem.wiki/Kayad%C3%BCz%C3%BC_wind_farm) |
 
-What these pages do not say was measured in photographs, or assumed ([which is which](GEO_ACCURACY.md#landmarks)). The photographs are from Wikimedia Commons under free licences and were only looked at: SAMSUN BANDIRMA VAPURU, Bandırma Vapuru, Samsun Büyük Camii (Öner Akgün), Samsun Great Mosque 2846 to 2848, Büyük Camii, Amazon Anıtı, Atatürk Anıtı, Saathane Meydanı, Vezirköprü Saat Kulesi, Göğceli Camii, Samsun 19 Mayıs Stadyumu (Ekim 2019), Samsun sheraton, Sheraton Samsun, Samsun Çarşamba Airport and its control tower.
+What these pages do not say was measured in photographs, or assumed ([which is which](GEO_ACCURACY.md#landmarks)). The photographs of these places are from Wikimedia Commons under free licences and were only looked at: SAMSUN BANDIRMA VAPURU, Bandırma Vapuru, Samsun Büyük Camii (Öner Akgün), Samsun Great Mosque 2846 to 2848, Büyük Camii, Amazon Anıtı, Saathane Meydanı, Vezirköprü Saat Kulesi, Göğceli Camii, Samsun 19 Mayıs Stadyumu (Ekim 2019), Samsun sheraton, Sheraton Samsun, Samsun Çarşamba Airport and its control tower.
+
+### Statue and figures
+
+**The Statue of Honour is a work of Heinrich Krippel** (Vienna, 27 September 1883 – 5 April 1945, [Österreichisches Biographisches Lexikon](https://www.biographien.ac.at/oebl/oebl_K/Krippel_Heinrich_1883_1945.xml)), cast by the Vereinigte Metallwerke in Vienna and unveiled in Samsun on 15 January 1932. Türkiye and the European Union protect a work until 70 years after the death of its author, so it has been in the public domain there since 1 January 2016. The app shows a replica of it with its four bronze plates. The relief with the ammunition is signed KRIPPEL. The one with the people carries no signature that the photographs show; it belongs to the same commission. The United States counts differently, 95 years from publication, which may protect the monument there until the end of 2027. Keep that in mind if you publish the app there.
+
+**Measured in photographs.** Statue, pedestal and plates were modelled for this app. The position of the camera was solved for 25 of the photographs below, and the model was formed until its outline and its folds lay on theirs ([how close it comes](GEO_ACCURACY.md#statue-of-honour)). No photograph is part of the app; the finest grain of the horse's skin and of the plates was taken from photographs under CC0.
+
+| Photographer | Pictures by year | Licence |
+|---|---|---|
+| Cobija | [2014](https://commons.wikimedia.org/wiki/File:Onur_An%C4%B1t%C4%B1_detay.JPG), [2014](https://commons.wikimedia.org/wiki/File:Onur_An%C4%B1t%C4%B1.JPG), [2016](https://commons.wikimedia.org/wiki/File:Onur_An%C4%B1t%C4%B1_kaide_sa%C4%9F_kabartma.jpg), [2016](https://commons.wikimedia.org/wiki/File:Onur_An%C4%B1t%C4%B1_kaide_sol_kabartma.jpg), [2016](https://commons.wikimedia.org/wiki/File:Onur_An%C4%B1t%C4%B1_kaide_%C3%B6n_kabartma.JPG), [2016](https://commons.wikimedia.org/wiki/File:Onur_An%C4%B1t%C4%B1_kaide_arka_kabartma.JPG) | CC0 |
+| Elenktra | [2022](https://commons.wikimedia.org/wiki/File:Onur_An%C4%B1t%C4%B1,_2022.jpg) | CC0 |
+| newspaper Cumhuriyet | [1931](https://commons.wikimedia.org/wiki/File:Cumhuriyet_1931_tesrinievvel_13.pdf) | Public domain |
+| James Bedner | [1973](https://commons.wikimedia.org/wiki/File:Onur_An%C4%B1t%C4%B1_heykel,_1973.jpg) | Public domain |
+| unknown | [1939](https://commons.wikimedia.org/wiki/File:Onur_An%C4%B1t%C4%B1_%C3%A7aprazdan,_1939.jpg), [1931](https://commons.wikimedia.org/wiki/File:Onur_An%C4%B1t%C4%B1_d%C3%B6k%C3%BCmhanede.jpg), [1932](https://commons.wikimedia.org/wiki/File:Onur_An%C4%B1t%C4%B1_etraf%C4%B1nda_bahriyelilerin_merasimi.jpg), [1931](https://commons.wikimedia.org/wiki/File:Onur_An%C4%B1t%C4%B1_son_r%C3%B6tu%C5%9Flar.jpg), [1932](https://commons.wikimedia.org/wiki/File:Onur_An%C4%B1t%C4%B1,_1932-33.jpg), [1931](https://commons.wikimedia.org/wiki/File:Onur_An%C4%B1t%C4%B1_profil,_1931.jpg), [1938](https://commons.wikimedia.org/wiki/File:Onur_An%C4%B1t%C4%B1_ve_Kefeli_Apartman%C4%B1.jpg), [1941](https://commons.wikimedia.org/wiki/File:Onur_An%C4%B1t%C4%B1,_1941.jpg) | Public domain |
+| unknown (Nationaal Archief / Spaarnestad Photo) | [1931](https://www.flickr.com/photos/nationaalarchief/6941436439/) | no known copyright restrictions (Flickr Commons) |
+| Haluk Comertel | [2008](https://commons.wikimedia.org/wiki/File:ATAT%C3%9CRK_ANITI_SAMSUN_-_panoramio.jpg) | CC BY 3.0 |
+| İsmail Soytekinoğlu | [2007](https://commons.wikimedia.org/wiki/File:Samsun_by_ismail_soytekino%C4%9Flu_-_panoramio_-_ismail_soytek%C4%B1noglu.jpg) | CC BY-SA 3.0 |
+| Kurt Kulac | [2006](https://commons.wikimedia.org/wiki/File:Atat%C3%BCrk02.jpg) | CC BY-SA 3.0 |
+| Öner Akgün | [2006](https://commons.wikimedia.org/wiki/File:Samsun_park_-_panoramio_-_%C3%96ner_Akg%C3%BCn.jpg) | CC BY-SA 3.0 |
+| 06HAYDAR06 | [2023](https://commons.wikimedia.org/wiki/File:Samsun_Onur_An%C4%B1t%C4%B1.jpg) | CC BY-SA 4.0 |
+| Cobija | [2017](https://commons.wikimedia.org/wiki/File:Onur_An%C4%B1t%C4%B1_ve_turistler.jpg) | CC BY-SA 4.0 |
+| Dosseman | [2004](https://commons.wikimedia.org/wiki/File:Samsun_Onur_An%C4%B1t%C4%B1_2880.jpg) | CC BY-SA 4.0 |
+| Zeynel Cebeci | [2010](https://commons.wikimedia.org/wiki/File:Statue_of_Honor,_Samsun_02.jpg), [2010](https://commons.wikimedia.org/wiki/File:Statue_of_Honor,_Samsun_03.jpg), [2010](https://commons.wikimedia.org/wiki/File:Onur_An%C4%B1t%C4%B1,_Samsun.jpg) | CC BY-SA 4.0 |
+| 𐰇𐱅𐰚𐰤 | [2021](https://commons.wikimedia.org/wiki/File:Onur_An%C4%B1t%C4%B1_(gece)_3.jpg), [2021](https://commons.wikimedia.org/wiki/File:Onur_An%C4%B1t%C4%B1_(gece).jpg) | CC BY-SA 4.0 |
+
+**Models that were reshaped.** These lines have to stay with the app wherever the figures are shown:
+
+- *Horse of the statue:* based on ["Horse running"](https://sketchfab.com/3d-models/horse-running-cd75d662c61e47be9b7eed198bbc4653) by Verena Stabel (Verena Boeck), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), changed.
+- *Heads of Atatürk:* based on ["Atatürk Büstü"](https://sketchfab.com/3d-models/ataturk-bustu-c065f9e7d834429693f69a3d46471af5) by tansusayiner, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), changed: corrected after portraits of 1917 to 1937 in the public domain ([April 1919](https://commons.wikimedia.org/wiki/File:9._Ordu_M%C3%BCfetti%C5%9Fi_Mustafa_Kemal_Pa%C5%9Fa.png), [1920s](https://commons.wikimedia.org/wiki/File:Ghazi_Moustapha_Kemal_Pasha_LCCN2014716853.jpg), [about 1925](https://commons.wikimedia.org/wiki/File:Recueil._Portraits_de_Mustafa_Kemal_Atat%C3%BCrk_-_btv1b10336532h.jpg), [1929](https://commons.wikimedia.org/wiki/File:Orman_%C3%87iftli%C4%9Fi,_Ankara,_14_Temmuz_1929_(5).png), [1930](https://commons.wikimedia.org/wiki/File:Portrait_photograph_of_Mustafa_Kemal_in_military_uniform_1930.jpg), [1930](https://commons.wikimedia.org/wiki/File:Mustapha_Kemal_-_btv1b9048283v.jpg), [early 1930s](https://commons.wikimedia.org/wiki/File:Portret_van_de_Turkse_leider_Mustafa_Kemal_Ataturk_(Atat%C3%BCrk_Kemal_Pascha)_(1881-1938)_in_westers,_SFA003017837.jpg), [after 1934](https://commons.wikimedia.org/wiki/File:K._Ataturk_president_de_la_Republique_Turque.jpg)), the head of the statue also after the photographs above. The page does not say whether the bust is the author's own sculpture or a scan of an existing one.
+- *Hands, and bodies and heads of the figures of 1919:* Human Base Meshes of the Blender Studio, CC0.
+
+**The figures of 1919 are our own work.** Atatürk stands on the foredeck of the Bandırma in the service dress of a brigadier, the way his aide Muzaffer Kılıç remembered him on deck on the morning of 19 May 1919: shaved, in uniform, his hands behind his back, looking at Samsun ([what is certain about it](GEO_ACCURACY.md#the-figures-of-1919)). No photograph of that day is known. Cut, cords, medal and fur cap follow photographs of [April](https://commons.wikimedia.org/wiki/File:9._Ordu_M%C3%BCfetti%C5%9Fi_Mustafa_Kemal_Pa%C5%9Fa.png) and [July 1919](https://commons.wikimedia.org/wiki/File:Mustafa_Kemal_Pa%C5%9Fa,_Erzurum,_5_Temmuz_1919.png), the way he holds his hands one of [1917](https://commons.wikimedia.org/wiki/File:Mirliva_Mustafa_Kemal.jpg), all in the public domain, and these texts: the dress regulation of 1909 with its amendments ([S. A. Silay](https://dergipark.org.tr/tr/pub/19maysbd/article/1833180)), a thesis on the uniforms of the time ([D. Alkama](https://nek.istanbul.edu.tr/ekos/TEZ/ET000040.pdf)), and the words of witnesses ([M. Turp](https://www.akademiktarihtr.com/wp-content/uploads/2019/05/Kurtulu%C5%9Fa-3-Kala-Mustafa-Kemal-Pa%C5%9Fan%C4%B1n-3-G%C3%BCnl%C3%BCk-Samsun-Yolculu%C4%9Fu-1.pdf), [the two captains](https://turkinkilabi.com/bandirma-vapurunun-kaptanlari-anlatiyor/), [M. Çapa](https://tuba.gov.tr/files/yayinlar/tarih-serisi/TUBA-978-625-8352-68-9_ch07.pdf)). The list of his 18 companions is that of the [Province of Samsun](https://samsun.ktb.gov.tr/TR-280858/ataturk39le-samsuna-cikanlar.html); the number goes back to Fethi Tevetoğlu. Murat Bardakçı counts 23 officers and officials and 25 other ranks from the visa papers of the ship. The modern figures in the museum ship and those by the sculptor Adil Çelik on the Tütün İskelesi are protected works. They were not copied, neither their form nor their arrangement.
+
+### Bridges and tunnels
 
 For the bridges and tunnels no published heights were found. Clearances, gradients and depths of decks are the usual ones of roads and railways.
 
@@ -149,6 +185,7 @@ A sub-metre aerial image with a licence for local storage was not found. It woul
 | TypeScript 7, Playwright 1.66 | Apache 2.0 |
 | Sofia Sans Semi Condensed, Source Serif 4 (Fontsource) | OFL 1.1 |
 | Python: NumPy, SciPy, Shapely, Rasterio, pyproj, Pillow, DuckDB | BSD, MIT or MIT-CMU style licences |
+| Only to build the statues: meshoptimizer 1.1, Blender 5.2 | MIT, GPL 3.0 |
 
 ## Sound
 

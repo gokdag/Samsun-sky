@@ -60,6 +60,8 @@ The start page has a second list, "Ünlü yerler / Landmarks": the Bandırma, th
 
 - Every bridge on the map has a deck, railings and piers. You can fly under them, land on them, and follow the roads through the tunnels. The broom finds the way into a tunnel by itself if you follow the road at up to 30 m/s, and at twice that speed into the two long tubes at Havza.
 - Bridges and tunnels stand where the map has them. How high a deck lies is calculated from what it has to cross, not measured.
+- Fly close to the Statue of Honour, or hover in front of it. Horse, rider and the four bronze plates were modelled after photographs of 1931 to 2023. After dark its floodlights go on.
+- Atatürk also stands on the foredeck of the Bandırma, in the uniform of May 1919, and with his 18 companions on the Tütün İskelesi. These figures are our own work after photographs and accounts of the time.
 - The landmarks follow published dimensions and photographs. What no source says is assumed: [Geographic accuracy](docs/GEO_ACCURACY.md#bridges-tunnels-and-landmarks) lists it for each of them.
 
 ## A match in the stadium
@@ -126,6 +128,8 @@ for s in osm dem chm s2 landcover heights buildings validation people; do .venv/
 ```
 
 The OpenStreetMap extract is always the newest one, so a rebuilt landscape differs slightly from the one in this repository.
+
+The statues stay as they are in the repository. Building them again needs their sculpted parts, which are too large to be kept here, and [Blender](https://www.blender.org) 5.2 (`BLENDER` names the program if it lies elsewhere than in `/Applications`). `pipeline/monument/build.py` says more.
 
 ## Documents
 
