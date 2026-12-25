@@ -1,0 +1,50 @@
+"""
+The ten players. None of them is taken from a book, a film or a real team: names of birds of the Kızılırmak delta, faces
+and builds put together here. Numbers from 0 to 1, heights in metres; a face value below zero is the opposite of its target.
+"""
+
+PEOPLE = [
+    # --- Poyraz, the north-easterly wind ---
+    dict(name='Balaban', sex='male', old=0.42, muscle=0.86, weight=0.66, tall=1.80, race={'caucasian': 1.0},
+         skin=('middleage_caucasian_male', 'young_caucasian_male2', 0.35), tone=(0.97, 0.93, 0.90), eyes=(0.23, 0.13, 0.07),
+         hair='shaved', goggles='up', colour=(0.030, 0.022, 0.018), brow='eyebrow009', beard=0.85,
+         face={'head/head-square': 0.55, 'head/head-fat-incr': 0.15, 'nose/nose-hump-incr': 0.5, 'nose/nose-width2-incr': 0.4, 'nose/nose-scale-horiz-incr': 0.3,
+               'chin/chin-width-incr': 0.6, 'eyebrows/eyebrows-trans-down': 0.5, 'eyes/*-eye-scale-decr': 0.35, 'neck/neck-scale-horiz-incr': 0.5, 'mouth/mouth-scale-horiz-incr': 0.2, 'cheek/*-cheek-volume-incr': 0.2}),
+    dict(name='Karabatak', sex='female', old=0.10, muscle=0.80, weight=0.50, tall=1.77, race={'african': 0.85, 'caucasian': 0.15},
+         skin=('young_african_female', 'young_african_male', 0.25), tone=(1.22, 1.19, 1.15), eyes=(0.10, 0.055, 0.03),
+         hair='afro01', band=1, colour=(0.012, 0.009, 0.008), brow='eyebrow001', beard=0,
+         face={'head/head-oval': 0.4, 'cheek/*-cheek-bones-incr': 0.6, 'chin/chin-width-decr': 0.2, 'eyes/*-eye-corner2-up': 0.4, 'nose/nose-scale-horiz-incr': 0.1, 'mouth/mouth-scale-horiz-incr': 0.25}),
+    dict(name='Turna', sex='female', old=0.24, muscle=0.62, weight=0.34, tall=1.79, race={'caucasian': 1.0},
+         skin=('young_caucasian_female2', 'middleage_caucasian_female', 0.35), tone=(0.96, 0.92, 0.90), eyes=(0.16, 0.10, 0.04),
+         hair='braid01', colour=(0.020, 0.013, 0.010), brow='eyebrow002', beard=0,
+         face={'head/head-scale-vert-incr': 0.4, 'head/head-oval': 0.5, 'nose/nose-scale-vert-incr': 0.45, 'nose/nose-hump-incr': 0.35, 'cheek/*-cheek-bones-incr': 0.5, 'chin/chin-height-incr': 0.2, 'eyes/*-eye-scale-incr': 0.1, 'eyebrows/eyebrows-angle-up': 0.4, 'neck/neck-scale-vert-incr': 0.3}),
+    dict(name='Sumru', sex='female', old=0.0, muscle=0.55, weight=0.32, tall=1.60, race={'caucasian': 0.75, 'asian': 0.25},
+         skin=('young_caucasian_female', 'young_asian_female', 0.3), tone=(1.0, 0.97, 0.94), eyes=(0.12, 0.17, 0.08),
+         hair='long01', goggles='up', colour=(0.075, 0.043, 0.020), brow='eyebrow011', beard=0, freckles=1.0,
+         face={'head/head-invertedtriangular': 0.35, 'nose/nose-scale-vert-decr': 0.35, 'nose/nose-point-up': 0.4, 'nose/nose-scale-depth-decr': 0.2, 'eyes/*-eye-scale-incr': 0.3, 'mouth/mouth-angles-up': 0.3, 'cheek/*-cheek-volume-incr': 0.35, 'chin/chin-prominent-decr': 0.2}),
+    dict(name='Kılkuyruk', sex='male', old=0.05, muscle=0.62, weight=0.30, tall=1.81, race={'caucasian': 1.0},
+         skin=('young_caucasian_male', 'young_caucasian_male2', 0.5), tone=(0.92, 0.87, 0.83), eyes=(0.17, 0.09, 0.035),
+         hair='short02', goggles='on', colour=(0.045, 0.026, 0.014), brow='eyebrow008', beard=0.35,
+         face={'head/head-diamond': 0.5, 'nose/nose-scale-vert-incr': 0.2, 'nose/nose-width1-decr': 0.3, 'cheek/*-cheek-volume-decr': 0.4, 'chin/chin-prominent-incr': 0.2, 'eyebrows/eyebrows-trans-down': 0.25, 'mouth/mouth-scale-horiz-incr': 0.2, 'ears/*-ear-wing-incr': 0.2}),
+    # --- Lodos, the south-westerly wind ---
+    dict(name='İshak', sex='female', old=0.16, muscle=0.66, weight=0.55, tall=1.66, race={'caucasian': 0.8, 'asian': 0.2},
+         skin=('middleage_asian_female', 'young_caucasian_female2', 0.5), tone=(0.95, 0.90, 0.86), eyes=(0.20, 0.13, 0.045),
+         hair='ponytail01', cap='felt', colour=(0.028, 0.019, 0.014), brow='eyebrow004', beard=0,
+         face={'head/head-round': 0.6, 'eyes/*-eye-scale-incr': 0.4, 'nose/nose-scale-horiz-incr': 0.2, 'nose/nose-scale-vert-decr': 0.2, 'mouth/mouth-lowerlip-volume-incr': 0.3, 'eyebrows/eyebrows-trans-up': 0.2, 'chin/chin-width-incr': 0.15}),
+    dict(name='Doğan', sex='male', old=0.32, muscle=0.80, weight=0.44, tall=1.89, race={'caucasian': 1.0},
+         skin=('middleage_caucasian_male', 'middleage_asian_male', 0.4), tone=(0.90, 0.85, 0.81), eyes=(0.13, 0.085, 0.045),
+         hair='short04', colour=(0.050, 0.044, 0.040), brow='eyebrow012', beard=0.6,
+         face={'head/head-rectangular': 0.5, 'nose/nose-hump-incr': 0.7, 'nose/nose-curve-convex': 0.4, 'nose/nose-point-down': 0.4, 'cheek/*-cheek-bones-incr': 0.5, 'cheek/*-cheek-volume-decr': 0.35, 'eyebrows/eyebrows-trans-down': 0.4, 'chin/chin-height-incr': 0.35, 'forehead/forehead-scale-vert-incr': 0.3}),
+    dict(name='Çakır', sex='male', old=0.10, muscle=0.68, weight=0.42, tall=1.78, race={'caucasian': 0.9, 'african': 0.1},
+         skin=('young_caucasian_male2', 'middleage_caucasian_male', 0.25), tone=(0.88, 0.82, 0.76), eyes=(0.30, 0.40, 0.42),
+         hair='short01', band=1, colour=(0.026, 0.017, 0.012), brow='eyebrow010', beard=0.5,
+         face={'head/head-oval': 0.3, 'eyes/*-eye-corner2-down': 0.2, 'nose/nose-scale-horiz-incr': 0.15, 'nose/nose-point-width-incr': 0.2, 'mouth/mouth-scale-horiz-incr': 0.35, 'mouth/mouth-upperlip-volume-incr': 0.2, 'chin/chin-cleft-incr': 0.4, 'cheek/*-cheek-bones-incr': 0.2}),
+    dict(name='Kerkenez', sex='female', old=0.05, muscle=0.66, weight=0.40, tall=1.67, race={'caucasian': 1.0},
+         skin=('young_caucasian_female2', 'young_caucasian_female', 0.5), tone=(0.93, 0.88, 0.83), eyes=(0.22, 0.14, 0.05),
+         hair='ponytail01', goggles='on', colour=(0.120, 0.080, 0.042), brow='eyebrow010', beard=0, freckles=0.35,
+         face={'head/head-triangular': 0.3, 'nose/nose-greek-incr': 0.4, 'nose/nose-width1-decr': 0.2, 'eyes/*-eye-corner2-up': 0.35, 'cheek/*-cheek-bones-incr': 0.4, 'chin/chin-prominent-incr': 0.2, 'mouth/mouth-scale-horiz-decr': 0.1, 'eyebrows/eyebrows-angle-up': 0.25}),
+    dict(name='Toygar', sex='male', old=0.0, muscle=0.50, weight=0.36, tall=1.70, race={'caucasian': 0.85, 'asian': 0.15},
+         skin=('young_asian_male', 'young_caucasian_male', 0.4), tone=(0.95, 0.90, 0.86), eyes=(0.09, 0.055, 0.03),
+         hair='shaved', cap='pilot', goggles='up', colour=(0.034, 0.022, 0.015), brow='eyebrow004', beard=0.12, freckles=0.2,
+         face={'head/head-oval': 0.5, 'ears/*-ear-wing-incr': 0.5, 'nose/nose-scale-vert-decr': 0.1, 'nose/nose-point-width-incr': 0.4, 'mouth/mouth-scale-horiz-incr': 0.4, 'mouth/mouth-angles-up': 0.25, 'cheek/*-cheek-volume-incr': 0.15, 'eyes/*-eye-scale-incr': 0.15, 'eyebrows/eyebrows-trans-up': 0.25}),
+]

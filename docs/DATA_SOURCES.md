@@ -18,6 +18,9 @@ Downloaded on 22 December 2026 by `pipeline/fetch.py`. Raw files stay in `data-c
 | [Overture Maps buildings](https://docs.overturemaps.org/attribution/) 2026-12-16.0 | 432,867 footprints, of which 49,792 are from OpenStreetMap and the rest mostly Microsoft footprints. Left out are outlines that a model replaces, and vehicles, bridges and tunnel mouths on main roads that the Microsoft detection took for houses | vector | ODbL 1.0 |
 | [WSF 3D v02](https://doi.org/10.1016/j.rse.2021.112877), DLR | estimate of building heights | 90 m | CC BY 4.0 |
 | [Poly Haven](https://polyhaven.com) textures | ground close to the rider: grass, soil, rock, sand, asphalt | 1.3–50 m tiles | CC0 |
+| MakeHuman base mesh with its shapes and rig, from [MPFB](https://github.com/makehumancommunity/mpfb2) (commit 30c159e), and the [MakeHuman system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) | bodies, hair, eyes and skin of the players and spectators in the stadium | | CC0 1.0 |
+
+The body data is by the MakeHuman Community (Data Collection AB, Joel Palmius, Jonas Hauquier). CC0 asks for no credit; the app names it all the same. The programs MakeHuman and MPFB are under other licences, and none of their code is used.
 
 Bridges, tunnels, the airport and the landmarks are models of our own on these outlines. Where their dimensions come from is listed under [Sources for the models](#sources-for-the-models).
 
@@ -149,4 +152,4 @@ A sub-metre aerial image with a licence for local storage was not found. It woul
 
 ## Sound
 
-Wind, rain and thunder in the app are filtered noise. The music of the film is original: `tools/score.py` composes and synthesises it from scratch. No samples or recordings are used.
+Wind, rain and thunder in the app are filtered noise. Crowd, drums, horn, brooms and strikes in the stadium are synthesised as well. The music of the film is original: `tools/score.py` composes and synthesises it from scratch. No samples or recordings are used.

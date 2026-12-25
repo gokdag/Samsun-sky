@@ -1,12 +1,12 @@
 import type { FlightInput } from './Flight.ts';
 import { wrap } from './Flight.ts';
 
-export type Action = 'menu' | 'map' | 'labels' | 'hud' | 'view' | 'tour' | 'time+' | 'time-' | 'photo' | 'fullscreen' | 'help' | 'film' | 'speed1' | 'speed2' | 'speed3' | 'speed4' | 'speed5' | 'mute' | 'greet';
+export type Action = 'menu' | 'map' | 'labels' | 'hud' | 'view' | 'tour' | 'time+' | 'time-' | 'photo' | 'fullscreen' | 'help' | 'film' | 'speed1' | 'speed2' | 'speed3' | 'speed4' | 'speed5' | 'mute' | 'greet' | 'beside' | 'watch';
 
 /** Physical key positions (event.code), so Turkish Q and F layouts work like any other. */
 export const KEYS: Record<string, Action> = {
   Escape: 'menu', KeyM: 'map', KeyL: 'labels', KeyH: 'hud', KeyV: 'view', KeyK: 'tour', BracketRight: 'time+', BracketLeft: 'time-', KeyP: 'photo', KeyF: 'fullscreen', F1: 'help', KeyG: 'film',
-  Digit1: 'speed1', Digit2: 'speed2', Digit3: 'speed3', Digit4: 'speed4', Digit5: 'speed5', KeyN: 'mute', KeyE: 'greet',
+  Digit1: 'speed1', Digit2: 'speed2', Digit3: 'speed3', Digit4: 'speed4', Digit5: 'speed5', KeyN: 'mute', KeyE: 'greet', KeyR: 'beside', KeyT: 'watch',
 };
 const FLY = new Set(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyC', 'ShiftLeft', 'ShiftRight', 'KeyX']);
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -22,7 +22,9 @@ export class Controls {
   enabled = true;
   locked = false;
   /** Called when the rider touches a flight key or the picture, even while something else is flying. */
-  onRider: () => void = () => {};
+  onRider: (key: boolean) => void = () => {};
+  /** Something else flies, and the mouse only turns the head. */
+  guided = false;
   /** Set by on-screen buttons. */
   /** The last press came from a finger. Fingers need no pointer lock: it would freeze the position in all their events. */
   private byTouch = false;
@@ -50,7 +52,7 @@ export class Controls {
       if (FLY.has(e.code)) {
         if (this.enabled) e.preventDefault();
         this.held.add(e.code);
-        if (!e.repeat) this.onRider();
+        if (!e.repeat) this.onRider(true);
       }
       const a = KEYS[e.code];
       if (a && !e.repeat) {
@@ -73,7 +75,7 @@ export class Controls {
     on<PointerEvent>(window, 'pointerdown', (e) => (this.byTouch = e.pointerType === 'touch'), { capture: true });
     on<PointerEvent>(el, 'pointerdown', (e) => {
       if (!this.enabled) return;
-      if (e.button !== 2) this.onRider();
+      if (e.button !== 2) this.onRider(false);
       if (e.pointerType === 'touch') {
         if (!this.stick) this.stick = { id: e.pointerId, x: e.clientX, y: e.clientY };
         return;
@@ -83,6 +85,13 @@ export class Controls {
     });
     on<PointerEvent>(window, 'pointermove', (e) => {
       if (this.stick?.id !== e.pointerId) return;
+      if (this.guided) {
+        // a thumb looks around as the mouse does
+        this.dx += (e.clientX - this.stick.x) * 2.4;
+        this.dy += (e.clientY - this.stick.y) * 2.4;
+        Object.assign(this.stick, { x: e.clientX, y: e.clientY });
+        return;
+      }
       const r = Math.min(110, innerWidth * 0.18);
       this.touch.steer = clamp((e.clientX - this.stick.x) / r, -1, 1);
       this.touch.climb = clamp((this.stick.y - e.clientY) / r, -1, 1) * (this.invert ? -1 : 1);
@@ -175,9 +184,16 @@ export class Controls {
     const mx = this.dx * k;
     const my = this.dy * k * (this.invert ? 1 : -1);
     this.dx = this.dy = 0;
-    if (this.freeLook) {
+    if (this.freeLook || this.guided) {
       this.free.yaw = clamp(this.free.yaw + mx, -2.7, 2.7);
       this.free.pitch = clamp(this.free.pitch + my, -1.2, 1.2);
+      if (mx || my) this.quiet = 0;
+      // in company the eyes return to the companion after a while
+      if (this.guided && !this.freeLook && this.quiet > 2.5) {
+        const e = Math.exp(-dt * 1.6);
+        this.free.yaw *= e;
+        this.free.pitch *= e;
+      }
     } else {
       if (!pad) {
         const e = Math.exp(-dt * 5);

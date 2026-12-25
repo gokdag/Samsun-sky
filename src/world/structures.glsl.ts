@@ -151,7 +151,11 @@ void main() {
     if (glass > 0.01) c += E * pow(max(dot(r, uSunDir), 0.0), 900.0) * 14.0 * glass;
     else if (metal > 0.0) c += E * pow(max(dot(r, uSunDir), 0.0), 40.0) * metal * 0.5;
   }
-  if (flood) c += alb / PI * vec3(1.0, 0.87, 0.68) * uNight * 0.024 * (0.55 + 0.45 * n.y) * (0.9 + 0.2 * dirt);
+  if (flood) {
+    // the bowl of the stadium has floodlights of its own (cevgan/pitch.ts)
+    bool bowl = inBowl(vRel); vec3 warm = vec3(1.0, 0.87, 0.68) * uNight * 0.024 * (0.55 + 0.45 * n.y);
+    c += alb / PI * (bowl ? floodlight(vRel, n) + warm * 0.25 * (1.0 - uArena.w) : warm) * (0.9 + 0.2 * dirt);
+  }
   c += lit * uNight;
   if (open < 0.97 || is(7.0)) {
     // lamps: rows along the crown, twelve metres apart

@@ -1,6 +1,6 @@
-// Tries the app in the engine of Safari: controls with real mouse and key events, the tour, top speed, bridges and sights, an overload, Yelkovan and bad weather.
-//   node tools/webkit.mjs [controls|flight|places|overload|greeting|weather|live|memory]
-// Without a part it does the first six, in about three minutes. `live` asks the real weather services once, `memory` takes another minute.
+// Tries the app in the engine of Safari: controls with real mouse and key events, the tour, top speed, bridges and sights, an overload, Yelkovan, bad weather and the match in the stadium.
+//   node tools/webkit.mjs [controls|flight|places|overload|greeting|weather|match|live|memory]
+// Without a part it does the first seven, in about four minutes. `live` asks the real weather services once, `memory` takes another minute.
 // Needs macOS with the Xcode command line tools and the running app (npm run dev, or its address in SKY_URL).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -85,6 +85,18 @@ if (part('weather')) {
   if (r) console.table(r.flight);
   check('no picture is held up when rain or snow begins', !!r && r.flight.every((f) => f.begins_ms < 60));
   check('no graphics error', r?.gl === 0);
+}
+
+if (part('match')) {
+  console.log('The match in the stadium, window 1512 x 860 on a Retina display');
+  const script = join(bin, 'match.js');
+  writeFileSync(script, `const SPOT = ${JSON.stringify(SPOTS.find((s) => s.id === 'mac'))};\n${readFileSync(join(here, 'match.js'), 'utf8')}`);
+  const r = run(script, '1512x860', 90, 'visible');
+  if (r) {
+    console.log(`  everything there after ${r.load_s} s`);
+    console.table(r.flight);
+  }
+  for (const [name, ok] of Object.entries(r?.checks ?? { 'the check came to its end': false })) check(name, ok);
 }
 
 if (process.argv[2] === 'live') {

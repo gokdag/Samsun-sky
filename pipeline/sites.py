@@ -38,16 +38,26 @@ def drape(m, g, f, kind, col, step=.8, out=(0, 0, 1), **k):
 
 
 # Stadium --------------------------------------------------------------------------------------------------------------------
+class Bowl:
+    """Plan of the stadium, shared by its model and by the match that is played in it (match/bowl.py)."""
+    C0 = np.array([38377.5, 1685.5]); Y0, PY = 5.15, 4.62                                                  # ground outside, grass
+    ROWS, RISE = (21, 25), (.4, .56); LOW = PY + 1.15; RIBBON = LOW + 21 * .4 + 2.5; HIGH = RIBBON + 1.2    # the two tiers and the band between them
+
+    def __init__(s):
+        s.O, s.I, s.PO, s.PI, s.HO = (own.outline(w) - s.C0 for w in (528756919, 624665449, 1255645662, 558363387, 1255635625))
+        s.R, s.J = polar(s.O, 2.5), polar(s.I, 2.0); FR = box(-42, -62.5, 42, 62.5).buffer(-12).buffer(12, 6); s.fr = polar(np.asarray(FR.exterior.coords), 1.0)
+        # 28 blocks, each an aisle and five rows of seats side by side, evenly spaced along the wall
+        t = np.linspace(0, TAU, 2881); q = np.stack([s.R(t) * np.sin(t), -s.R(t) * np.cos(t)], 1); L = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(q, axis=0).T))]); f = np.concatenate([(k + np.array([0, .06, .25, .44, .63, .82])) / 28 for k in range(28)] + [[1.0]])
+        s.b = np.interp(f * L[-1], L, t); s.front = s.fr(s.b); s.back = s.R(s.b) * .9; s.mid = s.front + (s.back - s.front) * .43
+
+
 def stadium(W):
     """Samsun 19 Mayıs Stadyumu, 2017, 33 919 seats.  Wall, roof opening, podium and pitch are map outlines.  Heights were measured in a
     photograph of October 2019 whose camera was found from the silhouette of the wall: podium roof 11 m, gallery 4.5 m, shell 35 m, the
     course of the dark band between its red lines, the shield.  The stands inside (two tiers, colours of the seats) are assumed."""
-    C0 = np.array([38377.5, 1685.5]); O, I, PO, PI_, HO = (own.outline(w) - C0 for w in (528756919, 624665449, 1255645662, 558363387, 1255635625))
-    R, J = polar(O, 2.5), polar(I, 2.0); FR = box(-42, -62.5, 42, 62.5).buffer(-12).buffer(12, 6); fr = polar(np.asarray(FR.exterior.coords), 1.0); m = Mesh(); Y0, PY = 5.15, 4.62
+    B = Bowl(); C0, O, I, PO, PI_, HO, R, J, fr, Y0, PY, b = B.C0, B.O, B.I, B.PO, B.PI, B.HO, B.R, B.J, B.fr, B.Y0, B.PY, B.b; m = Mesh()
     SILVER, DARK, RED, WHITE, SEAT, GREY = (196, 198, 200), (52, 57, 64), (158, 26, 32), (224, 224, 220), (176, 30, 36), (150, 148, 143)
-    # 28 blocks, each an aisle and five rows of seats side by side, evenly spaced along the wall
-    t = np.linspace(0, TAU, 2881); q = np.stack([R(t) * np.sin(t), -R(t) * np.cos(t)], 1); L = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(q, axis=0).T))]); f = np.concatenate([(k + np.array([0, .06, .25, .44, .63, .82])) / 28 for k in range(28)] + [[1.0]])
-    b = np.interp(f * L[-1], L, t); n = len(b); out = np.stack([np.sin(b), 0 * b, -np.cos(b)], 1); X = lambda r, y, c=slice(None): np.stack([r * np.sin(b[c]), np.broadcast_to(y, b[c].shape), -r * np.cos(b[c])], 1); aisle = np.arange(n) % 6 == 0
+    n = len(b); out = np.stack([np.sin(b), 0 * b, -np.cos(b)], 1); X = lambda r, y, c=slice(None): np.stack([r * np.sin(b[c]), np.broadcast_to(y, b[c].shape), -r * np.cos(b[c])], 1); aisle = np.arange(n) % 6 == 0
     # the shell
     form = PchipInterpolator([9.2, 12, 16, 20, 24, 27.5, 30.5, 33, 34.6, 35.4], [.95, .968, .99, 1, .996, .982, .955, .915, .875, .83]); shell = lambda y, d=0.0, c=slice(None): R(b[c]) * form(y) + d
     e = b - math.radians(241); M_ = 23 + 5 * np.cos(2 * e); G_ = 6 * np.abs(np.sin(e)) ** .4; hi, lo = M_ + G_, M_ - G_; h_ = .5
@@ -67,12 +77,12 @@ def stadium(W):
         m.tube([lowc(w) for w in (0, .35, .7, 1)], .17, "SIGN", (208, 210, 212), 6, ends=False); m.tube([v for i in range(9) for v in (upc(i / 9), lowc((i + .5) / 9))] + [upc(1)], .08, "SIGN", (200, 202, 204), 4, ends=False, fine=True)
         m.tube([P(ro + 1.0, Y0), P(ro + 1.0, 33)], .3, "SIGN", (206, 208, 210), 8, ends=False)
     # two tiers of seats
-    ro = R(b) * .9; ri = fr(b); mid = ri + (ro - ri) * .43; y = PY + 1.15
+    ro, ri, mid, y = B.back, B.front, B.mid, B.LOW
     m.strip(X(ri, PY - .2), X(ri, y + .85), "CONCRETE", -out, col=(176, 174, 168)); white = lambda k, tier: tier and (k // 6) % 7 in (3,)
     def tier(r0, r1, y0, rows, rise, which):
         d = (r1 - r0) / rows; seg = np.arange(n - 1); wt = np.array([white(k, which) for k in seg])
         for j in range(rows):
-            y = y0 + rise * j; a = r0 + d * j; m.strip(X(a, y), X(a + d, y), "CONCRETE", (0, 1, 0), col=GREY); m.strip(X(a, y - rise), X(a, y), "CONCRETE", -out, col=(128, 126, 122), fine=True)
+            y = y0 + rise * j; a = r0 + d * j; m.strip(X(a, y), X(a + d, y), "CONCRETE", (0, 1, 0), col=GREY); _ = (j or not which) and m.strip(X(a, y - rise), X(a, y), "CONCRETE", -out, col=(128, 126, 122), fine=True)     # the red band is the first riser of the upper tier
             for sel, col in ((~aisle[:-1] & ~wt, SEAT), (~aisle[:-1] & wt, (214, 214, 210))): m.strip(X(a + d * .55, y), X(a + d * .72, y + .46), "SIGN", -out + (0, .5, 0), col=col, keep=sel)
         return y0 + rise * rows
     y = tier(ri + .3, mid, y, 21, .4, 0); m.strip(X(mid, y), X(mid, y + 2.5), "GLASS", -out, col=(56, 62, 68)); m.strip(X(mid - 2.2, y + 2.5), X(mid - 2.2, y + 3.7), "SIGN", -out, col=RED); m.strip(X(mid - 2.2, y + 2.5), X(mid, y + 2.5), "CONCRETE", (0, -1, 0), col=(140, 138, 134))

@@ -25,6 +25,8 @@ export interface Settings {
   guest: boolean;
   met: number;
   guestIn: number;
+  /** Gök Çevganı is played in the stadium. */
+  match: boolean;
 }
 
 const KEY = 'samsun-sky';
@@ -37,7 +39,7 @@ let kept: Partial<Settings> = {};
 export function loadSettings(only: Partial<Settings> = {}): Settings {
   const s: Settings = {
     lang: navigator.language?.toLowerCase().startsWith('tr') ? 'tr' : navigator.language ? 'en' : 'tr',
-    quality: 'high', dynamic: true, hour: 8.5, live: true, clouds: 0.36, fov: 64, tilt: calm() ? 0 : 0.62, sway: calm() ? 0 : 1, sensitivity: 1, invert: false, assist: true, labels: true, broom: true, film: false, volume: 0.6, guest: true, met: 0, guestIn: 0,
+    quality: 'high', dynamic: true, hour: 8.5, live: true, clouds: 0.36, fov: 64, tilt: calm() ? 0 : 0.62, sway: calm() ? 0 : 1, sensitivity: 1, invert: false, assist: true, labels: true, broom: true, film: false, volume: 0.6, guest: true, met: 0, guestIn: 0, match: true,
   };
   try {
     const o = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>;

@@ -14,6 +14,7 @@ export const CREDITS: { what: { tr: string; en: string }; name: string; by: stri
   { what: { tr: 'Canlı bulutlar (uydu)', en: 'Live clouds (satellite)' }, name: 'EUMETView, Meteosat cloud mask and cloud top height', by: `Contains modified EUMETSAT Meteosat products ${new Date().getUTCFullYear()}`, licence: 'CC BY 4.0', url: 'https://view.eumetsat.int/' },
   { what: { tr: 'Havalimanının ölçüleri', en: 'Dimensions of the airport' }, name: 'AIP Türkiye 2026, LTFH', by: 'DHMİ', licence: 'facts only', url: 'https://www.dhmi.gov.tr/AIPDocuments/LT_AD_2_LTFH_en.pdf' },
   { what: { tr: 'Zemin dokuları', en: 'Ground textures' }, name: 'Poly Haven', by: 'Poly Haven contributors', licence: 'CC0', url: 'https://polyhaven.com' },
+  { what: { tr: 'Oyuncuların ve seyircilerin bedenleri', en: 'Bodies of players and spectators' }, name: 'MakeHuman base mesh and system assets', by: 'MakeHuman Community', licence: 'CC0', url: 'https://github.com/makehumancommunity/mpfb2' },
   { what: { tr: 'Yazı tipleri', en: 'Typefaces' }, name: 'Sofia Sans, Source Serif 4', by: 'The Sofia Sans Project Authors, Adobe', licence: 'OFL 1.1', url: 'https://openfontlicense.org' },
 ];
 /** Required by the licences: the data were changed, and the Copernicus programme is not liable. */

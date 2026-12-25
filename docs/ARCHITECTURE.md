@@ -49,6 +49,7 @@ The camera sits at the origin of render space and the world moves around it. Pos
 | detail | `detail.py` | 2.5 m canopy, shoreline, roads, land cover |
 | places | `places.py` | names, district borders, overview map |
 | pack | `pack.py` | tiles and `manifest.json` |
+| match | `match/bowl.py`, `match/crowd.py`, `match/build.py` | seats, spectators and players for the match in the stadium, in `public/data/match` |
 
 `validate.py` and `skyline.py` compare the result with references. The pipeline never reads JRC, SRTM or the reported reservoir levels. It does read Copernicus DEM, so [GEO_ACCURACY.md](GEO_ACCURACY.md) treats that comparison separately.
 
@@ -174,6 +175,30 @@ During the greeting Yelkovan leaves the flight model and moves in the rider's ow
 
 `src/app/Meeting.ts` decides when Yelkovan comes and what is said. Only time spent flying counts, not pauses or the tour, and it is kept in the browser's storage, so that a new session brings nobody back sooner. `src/audio/Bells.ts` synthesises the bells.
 
+## The match (`src/cevgan/`)
+
+Gök Çevganı is a game of our own: five riders a side strike a wicker ball with long curved sticks through a kite over the other end of the pitch.
+
+| File | Task |
+|---|---|
+| `rules.ts`, `Game.ts` | the whole match without rendering or DOM: flying, passing, shooting, keepers, tackles, bumps, score, tension in the stands |
+| `figures.ts`, `rig.ts` | reads the players and bends their bodies: seat, strike, reach, balance, eyes, face, hair |
+| `Athletes.ts`, `kit.glsl.ts` | draws them in three levels of detail, each with a shadow map of their own for folds and faces |
+| `Crowd.ts`, `stands.ts` | 20,167 spectators on 33,919 seats, instanced, who sit, rise, wave flags and take pictures |
+| `Kites.ts`, `Board.ts`, `Effects.ts` | the kites that serve as goals, scoreboards and the band of lights, wakes, sparks and paper |
+| `Floodlights.ts`, `pitch.ts` | four banks of lamps, their light on everything inside the stadium, and their glow as seen from outside |
+| `hall.ts` | the room between the stands, the roof and the kites, for riders and players |
+| `Escort.ts`, `Director.ts` | flying beside a player; the match camera |
+| `Arena.ts`, `src/app/Matchday.ts` | puts it together, fetches it when the stadium is near, and connects it with keys, sound and score |
+
+The match runs at a fixed 60 Hz from a seed, so tests play whole matches in Node. Pictures show it one step late. Both ends of every step are then known, and also the moment within a step at which a stick meets the ball. Slow motion therefore stays smooth, and the crook is where the ball is struck.
+
+A strike is planned a quarter to half a second ahead, as a person would. The simulation says where the ball will be, `rig.ts` turns the trunk and leads arm and stick there. The other hand slides along the broom and stays on it.
+
+The ten players are people who do not exist: MakeHuman's free base mesh with its own shapes, mixed anew. `pipeline/match` cuts their clothes from the same mesh, drapes them with a small cloth simulation, and paints the faces. Brooms, sticks, ball, kites and emblems are computed.
+
+Nothing of it is loaded before the rider comes within reach, apart from the lamps, which show at night from 45 km. Everything goes to the graphics card a little with each picture, so the flight does not stutter meanwhile. `src/audio/Stadium.ts` synthesises crowd, drums, horn, brooms and strikes.
+
 ## App shell (`src/app/`, `src/ui/`)
 
 `App.ts` joins input, flight, engine and instruments. It has three modes: menu, flight and tour.
@@ -197,10 +222,10 @@ The demo film is rendered by the running app, picture by picture, with a fixed t
 
 | Command | What it covers |
 |---|---|
-| `npm run test:unit` | flight model, coordinates, camera, route, place search, tree placement, tile store, frame pacing, resolution control, weather, light under clouds, structure tiles and their materials, Yelkovan |
+| `npm run test:unit` | flight model, coordinates, camera, route, place search, tree placement, tile store, frame pacing, resolution control, weather, light under clouds, structure tiles and their materials, Yelkovan, whole matches, the players' grip and strikes, flying beside them, the match camera |
 | `npm run test:geo` | the shipped tiles: peaks, reservoirs, rivers, deltas, coast, districts, tour clearance; flights through ten tunnel tubes, below, above and onto big bridges; every structure tile |
-| `npm run test:e2e` | the app in Chrome: start at any hour, keyboard, mouse, gamepad and touch, terrain and wall contact, menus, streaming, light, skylines, landmarks, the way into a tunnel, recovery from a lost graphics context, live weather, the greeting |
-| `node tools/webkit.mjs` | the running app in Safari's engine, on a Mac: controls with real mouse and key events, sound, tour, top speed, all take-off places at bridges and landmarks, overload, the greeting, seven kinds of weather. With `live` it asks the real services once |
+| `npm run test:e2e` | the app in Chrome: start at any hour, keyboard, mouse, gamepad and touch, terrain and wall contact, menus, streaming, light, skylines, landmarks, the way into a tunnel, recovery from a lost graphics context, live weather, the greeting, the match with keyboard, gamepad and touch |
+| `node tools/webkit.mjs` | the running app in Safari's engine, on a Mac: controls with real mouse and key events, sound, tour, top speed, all take-off places at bridges and landmarks, overload, the greeting, seven kinds of weather, the match. With `live` it asks the real services once |
 
 `tests/world.ts` reads the packed tiles with the app's own decoder. No test of the landscape uses mock geography. The weather tests replay a recorded moment, 16 December 2026 at 12:00 UTC, with rain on the coast, snow in the mountains and an open sky behind them. The tests for tree placement, the tile store, frame pacing, resolution control and Yelkovan use small synthetic inputs. For Yelkovan, simulated riders with a slow, unsteady hand fly the whole chase: those who only push harder must lose, those who cut the corners must win in about half a minute, and a beginner who keeps at it must win as well. In the browser tests, any error in the console fails the test, including draw calls that the graphics driver refuses.
 
@@ -208,7 +233,7 @@ The measuring tools in `tools/` are described in [PERFORMANCE.md](PERFORMANCE.md
 
 ## Why not a ready-made globe
 
-Cesium, Mapbox and Google's 3D tiles would have been quicker to start with, but they need keys or accounts, forbid local caching, or arrive with baked-in light. A province is small enough to ship as 635 MB of static files. Owning the whole chain gives one height source for picture and physics, relightable colour, trees at measured positions, and a build that keeps working offline, apart from the live weather.
+Cesium, Mapbox and Google's 3D tiles would have been quicker to start with, but they need keys or accounts, forbid local caching, or arrive with baked-in light. A province is small enough to ship as 643 MB of static files. Owning the whole chain gives one height source for picture and physics, relightable colour, trees at measured positions, and a build that keeps working offline, apart from the live weather.
 
 ## Known limits
 

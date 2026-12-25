@@ -52,6 +52,18 @@ export interface Opening {
   top: number;
 }
 
+/** A room that is open above, such as a stadium: the nearest thing around a place in it. */
+export interface Hall {
+  /** Metres to it, negative inside. */
+  gap: number;
+  /** Away from it. */
+  nx: number;
+  ny: number;
+  nz: number;
+  /** Speed at which the room can be flown about in, m/s. */
+  pace: number;
+}
+
 export interface FlightEnv {
   /** Ground or water surface in metres above sea level; for someone at height y it is the road when they are in a tunnel. */
   ground(x: number, z: number, y?: number): number;
@@ -61,6 +73,8 @@ export interface FlightEnv {
   inside?(x: number, z: number, y: number): number;
   /** First opening along the unit vector (dx, dz) that a path rising by low..high per metre leads into. The one with its edge at `held` may be missed by `slack` metres. */
   opening?(x: number, y: number, z: number, dx: number, dz: number, low: number, high: number, reach: number, held?: number, slack?: number): Opening | null;
+  /** The room around a place, null in the open. The answer is reused by the next call. */
+  hall?(x: number, y: number, z: number): Hall | null;
   /** Height of tree crowns above the ground, 0 in the open. */
   canopy(x: number, z: number): number;
   /** Buildings whose footprint may touch the circle. */
@@ -135,6 +149,8 @@ export interface FlightInfo {
   loadFactor: number;
   boosting: boolean;
   atEdge: boolean;
+  /** In a hall. */
+  hall: boolean;
 }
 
 export const wrap = (a: number) => a - 2 * Math.PI * Math.floor((a + Math.PI) / (2 * Math.PI));
@@ -150,6 +166,9 @@ const HEAD = 0.9;
 const BELOW = 1.8;
 /** A rider who wants to climb more steeply than this does not want to pass below, radians. */
 const PULL_UP = 0.12;
+/** Times ahead at which a rider in a hall watches the walls, and the gap they keep when they stand still. */
+const WATCH = [0.25, 0.55, 0.95, 1.4];
+const ELBOW = 2.2;
 /** Least height under a bridge that the rider can pass. */
 export const ROOM = 3.4;
 
@@ -157,7 +176,7 @@ export class Flight {
   readonly config: FlightConfig;
   state: FlightState;
   prev: FlightState;
-  readonly info: FlightInfo = { speed: 0, agl: 0, ground: 0, assist: 0, contacts: 0, impact: 0, loadFactor: 1, boosting: false, atEdge: false };
+  readonly info: FlightInfo = { speed: 0, agl: 0, ground: 0, assist: 0, contacts: 0, impact: 0, loadFactor: 1, boosting: false, atEdge: false, hall: false };
   private acc = 0;
   private assistPitch = -Infinity;
   private touching = false;
@@ -168,6 +187,8 @@ export class Flight {
   private steps = 0;
   /** What surrounds the rider, see FlightEnv.inside. */
   private inside = 0;
+  /** Largest speed that suits the hall the rider is in or about to enter. */
+  private pace = Infinity;
 
   constructor(readonly env: FlightEnv, config: Partial<FlightConfig> = {}) {
     this.config = { ...DEFAULT_FLIGHT, ...config };
@@ -184,6 +205,15 @@ export class Flight {
     this.touching = false;
     this.way = null;
     this.steps = 0;
+    this.measure();
+  }
+
+  /** Moved by something else than this model, such as company in the air. The chosen speed stays. */
+  carry(s: FlightState): void {
+    this.prev = this.state = { ...s, target: this.state.target };
+    this.acc = 0;
+    this.info.assist = 0;
+    this.info.boosting = false;
     this.measure();
   }
 
@@ -217,6 +247,7 @@ export class Flight {
     this.info.ground = this.env.ground(s.x, s.z, s.y);
     this.inside = this.env.inside?.(s.x, s.z, s.y) ?? 0;
     this.info.agl = s.y - this.info.ground;
+    this.info.hall = !!this.env.hall?.(s.x, s.y, s.z);
   }
 
   private step(dt: number, i: FlightInput): void {
@@ -226,7 +257,7 @@ export class Flight {
 
     // --- chosen speed -----------------------------------------------------------------------------
     if (i.throttle) s.target = clamp(s.target + i.throttle * (8 + s.target * 0.55) * dt, c.minSpeed, c.maxSpeed);
-    const want = i.brake ? 0 : s.target * (i.boost ? c.boostFactor : 1);
+    let want = i.brake ? 0 : Math.min(s.target, this.pace) * (i.boost ? c.boostFactor : 1);
     this.info.boosting = i.boost && !i.brake;
 
     // --- what the rider asks the nose to do ---------------------------------------------------------
@@ -241,7 +272,17 @@ export class Flight {
     let pitchWant = climbPitch ?? approach(s.pitch, this.inside === 2 ? this.gradient() : 0, 1.6, 0.35);
 
     // --- terrain awareness --------------------------------------------------------------------------
-    this.lookAhead(v, i.aim ? i.aim.heading : s.heading, pitchWant);
+    this.pace = Infinity;
+    if (this.info.hall) {
+      const way = this.indoors(v, i.aim ? i.aim.heading : s.heading + steer * 0.7, pitchWant);
+      this.assistPitch = -Infinity;
+      this.way = null;
+      if (way) {
+        steer = clamp(steer + clamp(way.turn * 2.6 - (i.aim ? 0 : s.yawRate * 0.45), -2, 2), -1, 1);
+        pitchWant = way.pitch;
+        want *= way.ease;
+      }
+    } else this.lookAhead(v, i.aim ? i.aim.heading : s.heading, pitchWant);
     this.info.assist = 0;
     if (c.assist && this.way && this.inside !== 2 && pitchWant < PULL_UP) // down to the opening, if the broom is too high for it
       pitchWant = Math.min(pitchWant, Math.atan2(this.way.top - BELOW - s.y, Math.max(this.way.distance - v * 0.3, 12)));
@@ -328,6 +369,36 @@ export class Flight {
     return Math.abs(rise) < 0.2 ? Math.atan(rise) : 0;
   }
 
+  /** Between stands: slide along what is near instead of flying into it, and come to rest in front of what is straight ahead. */
+  private indoors(v: number, heading: number, pitch: number): { turn: number; pitch: number; ease: number } | null {
+    const s = this.state;
+    const cp = Math.cos(pitch);
+    let [ux, uy, uz] = [Math.sin(heading) * cp, Math.sin(pitch), -Math.cos(heading) * cp];
+    const from = [ux, uy, uz];
+    const margin = ELBOW + v * 0.13;
+    let near = false;
+    // two rounds, because in a corner there are two things to mind
+    for (let round = 0; round < 2; round++)
+      for (const t of WATCH) {
+        const h = this.env.hall!(s.x + s.vx * t, s.y + s.vy * t, s.z + s.vz * t);
+        if (!h) break; // out over the roof
+        this.pace = h.pace;
+        if (h.gap >= margin) continue;
+        const into = -(ux * h.nx + uy * h.ny + uz * h.nz);
+        if (into <= 0) continue;
+        const k = Math.min(1.15, (margin - h.gap) / (margin * 0.6)) * (1 - t * 0.25);
+        (ux += h.nx * into * k), (uy += h.ny * into * k), (uz += h.nz * into * k);
+        near = true;
+      }
+    if (!near) return null;
+    const l = Math.hypot(ux, uy, uz);
+    const flat = Math.hypot(ux, uz);
+    // straight at a wall nothing is left to slide along: hover and look
+    const ease = clamp((l - 0.12) / 0.7, 0, 1);
+    const turn = flat > 0.15 ? wrap(Math.atan2(ux, -uz) - Math.atan2(from[0], -from[2])) : 0;
+    return { turn, pitch: Math.atan2(uy, Math.max(flat, 0.2)), ease };
+  }
+
   /** Steepest climb needed to clear what lies ahead on the current path. */
   private lookAhead(v: number, toward: number, pitchWant: number): void {
     const s = this.state;
@@ -358,6 +429,12 @@ export class Flight {
     for (const t of LOOK) {
       const d = Math.max(hv * t, 2);
       if (way?.tunnel && (d > way.distance - 4 || (near < 1 && t > 1.7))) break;
+      // down into a hall: what lies behind the way in is no obstacle, but it is time to slow down
+      const hall = s.vy < 0 && this.env.hall?.(s.x + s.vx * t, s.y + s.vy * t, s.z + s.vz * t);
+      if (hall && hall.gap > 0) {
+        this.pace = hall.pace + t * c.braking * 0.8;
+        break;
+      }
       // follow the turn, not just the tangent
       const h = s.heading + s.yawRate * t * 0.5;
       const k = hv > 1 ? 1 : 0;
@@ -399,6 +476,21 @@ export class Flight {
     const s = this.state;
     const c = this.config;
     let hit = 0;
+    const hall = this.env.hall?.(s.x, s.y, s.z);
+    if (hall && hall.gap < 1.1) {
+      const { nx, ny, nz } = hall;
+      const out = Math.min(1.1 - hall.gap, dt * 12);
+      s.x += nx * out;
+      s.y += ny * out;
+      s.z += nz * out;
+      const vn = s.vx * nx + s.vy * ny + s.vz * nz;
+      if (vn < 0) {
+        hit = -vn;
+        s.vx -= vn * nx;
+        s.vy -= vn * ny;
+        s.vz -= vn * nz;
+      }
+    }
     // walls and roofs
     this.found.length = 0;
     this.env.boxes(s.x, s.z, 2.5, this.found);

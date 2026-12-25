@@ -21,6 +21,7 @@ import { Labels } from '../ui/Labels.ts';
 import { MapView } from '../ui/MapView.ts';
 import { Menu, type MenuHost } from '../ui/Menu.ts';
 import { h } from '../ui/dom.ts';
+import { Matchday, type MatchHost } from './Matchday.ts';
 import { Meeting, type MeetingHost } from './Meeting.ts';
 import { Places } from './Places.ts';
 import { keepPlace, takePlace, watchContext, type Recoverable, type Resume } from './recover.ts';
@@ -33,7 +34,7 @@ const RAD = Math.PI / 180;
 const SPEEDS = [14, 42, 90, 170, 320];
 
 /** Everything between the user and the engine: modes, input, camera, instruments and settings. */
-export class App implements MenuHost, MeetingHost, Recoverable {
+export class App implements MenuHost, MeetingHost, MatchHost, Recoverable {
   readonly settings: Settings;
   readonly env: WorldEnv;
   readonly flight: Flight;
@@ -47,6 +48,7 @@ export class App implements MenuHost, MeetingHost, Recoverable {
   readonly rain = new Rain(this.wind);
   readonly live: Live;
   readonly meeting: Meeting;
+  readonly matchday: Matchday;
   readonly timer: GpuTimer;
   mode: Mode = 'menu';
   view!: ViewState;
@@ -61,7 +63,8 @@ export class App implements MenuHost, MeetingHost, Recoverable {
   private readonly thumbs = matchMedia('(pointer: coarse)').matches;
   private readonly buttons = h('div.touch');
   private buttonLang: Lang | null = null;
-  private readonly greetButton = h('button.greet', { type: 'button', onclick: () => this.act('greet') });
+  private readonly greetButton = h('button.now', { type: 'button', onclick: () => this.act('greet') });
+  private readonly matchButtons = (['beside', 'watch'] as const).map((a) => h('button.now', { type: 'button', onclick: () => (a === 'beside' && this.matchday.escort.player ? this.ownWay(true) : this.act(a)) }));
   /** Chooses which refreshes of the display get a picture. */
   readonly pacer = new Pacer();
   private sharp = new Sharpness();
@@ -79,13 +82,17 @@ export class App implements MenuHost, MeetingHost, Recoverable {
     this.hud = new Hud(places, engine.heights, this.map);
     this.labels = new Labels(places, engine.heights);
     this.meeting = new Meeting(this, new URLSearchParams(location.search).has('yelkovan'));
+    this.matchday = new Matchday(this, base);
     this.menu = new Menu(this);
     this.bar = h('i');
     this.veil = h('div.veil', { role: 'status' }, h('p', {}, t('loading')), this.bar);
     document.body.append(this.labels.el, this.hud.el, this.menu.el, this.veil);
     this.controls = new Controls(engine.renderer.domElement, (a) => this.act(a));
     this.controls.enabled = false;
-    this.controls.onRider = () => this.leaveTour();
+    this.controls.onRider = (key) => {
+      this.leaveTour();
+      if (key && this.mode === 'fly' && !this.busy) this.ownWay();
+    };
     this.timer = new GpuTimer(engine.renderer.getContext() as WebGL2RenderingContext);
     this.hud.credit.addEventListener('click', () => this.openMenu('sources'));
     this.hud.mapButton.addEventListener('click', () => this.openMenu('map'));
@@ -180,6 +187,7 @@ export class App implements MenuHost, MeetingHost, Recoverable {
   async teleport(x: number, z: number, agl: number, heading: number, speed = this.flight.config.cruise): Promise<void> {
     this.busy = true;
     this.meeting.interrupt();
+    this.matchday.interrupt();
     this.veil.querySelector('p')!.textContent = t('loading');
     this.veil.classList.add('on');
     this.bar.style.setProperty('--p', '0');
@@ -199,7 +207,7 @@ export class App implements MenuHost, MeetingHost, Recoverable {
     let calm = 0;
     while (performance.now() - from < 20000 && calm < 3) {
       await new Promise((r) => setTimeout(r, 40));
-      const left = this.engine.store.remaining + (this.engine.buildings.idle && this.engine.structures.idle ? 0 : 1);
+      const left = this.engine.store.remaining + (this.engine.buildings.idle && this.engine.structures.idle ? 0 : 1) + (this.matchday.settled(x, z) ? 0 : 1);
       most = Math.max(most, left);
       this.bar.style.setProperty('--p', String(1 - left / most));
       calm = left === 0 ? calm + 1 : 0;
@@ -297,7 +305,16 @@ export class App implements MenuHost, MeetingHost, Recoverable {
     this.controls.lock();
   }
 
-  /** Gamepad: Start opens and closes the menu, A begins the flight, Y greets, and any button ends the tour. */
+  /** A flight key ends flying in company and the match camera. */
+  private ownWay(alone = false): void {
+    const { matchday: m } = this;
+    if ((m.leave() && !alone) || m.release()) {
+      this.controls.recentre();
+      this.rig.reset();
+    }
+  }
+
+  /** Gamepad: Start opens and closes the menu, A begins the flight, Y greets, X flies along with a player, View is the match camera, and any button ends the tour. */
   private onPad(pressed: number): void {
     const [a, start] = [1 << 0, 1 << 9];
     if (this.busy) return;
@@ -305,6 +322,9 @@ export class App implements MenuHost, MeetingHost, Recoverable {
       if (pressed & (a | start)) this.fly();
     } else if (pressed & start) this.act('menu');
     else if (this.mode === 'fly' && pressed & (1 << 3)) this.act('greet');
+    else if (this.mode === 'fly' && pressed & (1 << 2)) this.act('beside');
+    else if (this.mode === 'fly' && pressed & (1 << 8)) this.act('watch');
+    else if (this.mode === 'fly' && pressed & (1 << 30)) this.ownWay();
     else this.leaveTour();
   }
 
@@ -340,6 +360,11 @@ export class App implements MenuHost, MeetingHost, Recoverable {
       case 'hud': return this.toggleHud();
       case 'film': return this.toggleFilm();
       case 'greet': return this.meeting.greet(this.flight.sample());
+      case 'beside': return this.matchday.accompany(this.flight.sample(), this.view.heading, this.view.pitch);
+      case 'watch':
+        this.matchday.watch();
+        this.rig.reset();
+        return;
       case 'mute':
         this.wind.muted = !this.wind.muted;
         return;
@@ -396,14 +421,16 @@ export class App implements MenuHost, MeetingHost, Recoverable {
       b.addEventListener('pointerdown', (e) => {
         b.setPointerCapture(e.pointerId);
         on(true);
+        if (this.mode === 'fly') this.ownWay();
       });
       for (const n of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) b.addEventListener(n, () => on(false));
       return b;
     };
     const c = this.controls.touch;
     this.greetButton.textContent = t('greet');
+    this.matchButtons.forEach((b, i) => (b.textContent = t(i ? 'watch' : 'beside')));
     this.buttons.replaceChildren(
-      this.greetButton,
+      this.greetButton, ...this.matchButtons,
       hold(t('touchBoost'), (v) => (c.boost = v)), hold('+', (v) => (c.throttle = v ? 1 : 0)), hold('−', (v) => (c.throttle = v ? -1 : 0)), hold(t('touchBrake'), (v) => (c.brake = v)),
       h('button', { type: 'button', onclick: () => this.openMenu() }, t('menu')));
   }
@@ -422,12 +449,29 @@ export class App implements MenuHost, MeetingHost, Recoverable {
     else input = c.update(dt, f.state.heading, f.state.pitch);
     // behind the menu the broom glides slowly; once the rider has flown, pausing means standing still
     const slow = this.busy ? 0 : this.mode === 'menu' ? (this.menu.flown ? 0 : 0.35) : 1;
-    if (slow) f.update(dt * slow, input);
+    const m = this.matchday;
+    m.play(dt * slow, f.sample(), f.info.hall);
+    const mate = (c.guided = !!m.escort.player && this.mode === 'fly');
+    if (m.watching) input = { ...input, steer: 0, climb: 0, throttle: 0, boost: false, brake: true, aim: null };
+    if (mate && slow) f.carry(m.escort.move(f.state, m.arena.game, dt * m.arena.pace));
+    else if (slow) f.update(dt * slow, input);
     const s = f.sample();
     const own = this.mode === 'fly' && !this.pilot;
-    const v = (this.view = this.rig.update(dt * (slow || 0.0001), s, own ? c.view : null, own ? c.free : { yaw: 0, pitch: 0 }));
-    applyView(e, v, this.settings.broom && !this.settings.film && (this.mode !== 'menu' || this.menu.flown));
-    this.meeting.update(dt * slow, this.mode === 'fly', s, v.heading);
+    let v = this.rig.update(dt * (slow || 0.0001), mate ? m.escort.eased(s) : s, mate ? m.escort.gaze(s, m.arena.game, dt) : own ? c.view : null, own ? c.free : { yaw: 0, pitch: 0 });
+    const shot = m.shot(dt * slow);
+    if (shot) v = { ...v, ...shot };
+    this.view = v;
+    applyView(e, v, !shot && this.settings.broom && !this.settings.film && (this.mode !== 'menu' || this.menu.flown));
+    m.listen(dt * slow, v.heading);
+    const card = this.mode === 'fly' ? m.card : null;
+    this.hud.card(card);
+    this.hud.el.classList.toggle('watch', !!shot);
+    if (this.thumbs) for (const b of this.matchButtons) b.classList.toggle('on', !!card);
+    if (this.thumbs && card) this.matchButtons[0].textContent = t(card.mate ? 'leave' : 'beside');
+    // no visits, and no names of villages, while the stands are all around
+    const hall = f.info.hall || !!shot;
+    this.labels.el.classList.toggle('off', hall);
+    this.meeting.update(dt * slow, this.mode === 'fly' && !hall, s, v.heading);
     const other = this.meeting.mark;
     if (this.thumbs) this.greetButton.classList.toggle('on', !!other?.near);
     this.timer.begin();
@@ -439,6 +483,7 @@ export class App implements MenuHost, MeetingHost, Recoverable {
     this.labels.reserved = hudUp ? [[0, -130, Math.min(480, w * 0.4), 0], [-Math.min(480, w * 0.55), -160, 0, 0], [0, 0, w, 40], ...(this.thumbs ? [[-136, 0, 0, 0] as [number, number, number, number]] : [])] : [];
     this.labels.reserved.push(...this.meeting.covered(w, hh));
     if (hudUp && this.hud.said) this.labels.reserved.push(this.hud.said);
+    if (hudUp && this.hud.matchAt) this.labels.reserved.push(this.hud.matchAt);
     this.labels.update(e.camera, e.position, w, hh);
     if (hudUp) {
       this.hud.update({ x: s.x, y: s.y, z: s.z, heading: s.heading, viewHeading: v.heading, pitch: v.pitch, hfov: 2 * Math.atan(Math.tan((v.fov * RAD) / 2) * e.camera.aspect), speed: f.info.speed, target: s.target, climb: s.vy, agl: f.info.agl, assist: f.info.assist, atEdge: f.info.atEdge, other, weather: this.live.field && spell(this.live.field.at(s.x, s.z), s.y - f.info.agl) });

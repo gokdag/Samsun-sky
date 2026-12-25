@@ -1,4 +1,5 @@
 import { BufferAttribute, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, RawShaderMaterial, Sphere, Vector3, Vector4, type IUniform, type Texture } from 'three';
+import { ARENA_GLSL } from '../cevgan/pitch.ts';
 import { PRECISION } from '../gfx/fullscreen.ts';
 import { ATMO_MEDIUM, ATMO_SURFACE } from '../sky/atmosphere.glsl.ts';
 import type { Air } from '../sky/Air.ts';
@@ -13,12 +14,12 @@ in vec2 position; in vec4 seed;            // across, along | place in the box 0
 uniform mat4 viewMatrix, projectionMatrix; uniform vec2 uInvRes;
 uniform vec3 uShift, uRain, uSnow;         // how far everything has moved, in boxes; way past the rider within one trace: rain, snow
 uniform vec4 uFall;                        // share of the drops that fall, height of the melting level relative to the camera, time, -
-out vec2 vP; out float vA; flat out float vSnow;
+out vec2 vP; out float vA; flat out float vSnow; flat out vec3 vAt;
 const float BOX = ${BOX.toFixed(1)};
 void main() {
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0); if (seed.w > uFall.x) return;
   float r = fract(seed.w * 7919.0 + seed.x * 31.0);
-  vec3 p = (fract(seed.xyz + uShift) - 0.5) * BOX;
+  vec3 p = (fract(seed.xyz + uShift) - 0.5) * BOX; vAt = p;
   float snow = step(r, smoothstep(-160.0, 160.0, p.y - uFall.y)); vec3 way = mix(uRain, uSnow, snow);
   if (snow > 0.5) { float t = uFall.z; p += vec3(sin(t * (0.7 + r) + r * 40.0), 0.6 * sin(t * (0.5 + 0.6 * r) + r * 90.0), cos(t * (0.6 + 0.8 * r) + r * 70.0)) * 0.55; }
   vec4 a = projectionMatrix * viewMatrix * vec4(p - 0.5 * way, 1.0), b = projectionMatrix * viewMatrix * vec4(p + 0.5 * way, 1.0);
@@ -36,7 +37,7 @@ void main() {
 }`;
 const FS = /* glsl */ `
 layout(location = 0) out vec4 fragColor;
-in vec2 vP; in float vA; flat in float vSnow;
+in vec2 vP; in float vA; flat in float vSnow; flat in vec3 vAt;
 uniform sampler2D uDepth; uniform vec4 uAirHere;
 void main() {
   if (gl_FragCoord.z < texelFetch(uDepth, ivec2(gl_FragCoord.xy), 0).r) discard;      // reversed depth: larger is nearer
@@ -44,6 +45,7 @@ void main() {
   gAir = uAirHere;
   // a drop shows the sky upside down, a flake is as bright as the light around it
   vec3 all = skyIrradiance(vec3(0.0, 1.0, 0.0)) + sunAt(uCamAlt) * gAir.x * max(uSunDir.y, 0.0);
+  if (uArena.w > 0.0 && inBowl(vAt)) { vec3 p = toArena(vAt); for (int i = 0; i < 4; i++) all += LAMPLIGHT * bank(i, p).w; }      // under the floodlights of the stadium
   fragColor = vec4(all / PI * mix(0.85, 0.95, vSnow), a);
 }`;
 
@@ -70,7 +72,7 @@ export class Precipitation {
     g.instanceCount = count;
     g.boundingSphere = new Sphere(new Vector3(), BOX); // around the camera, never culled
     const m = new RawShaderMaterial({
-      glslVersion: GLSL3, vertexShader: PRECISION + VS, fragmentShader: PRECISION + ATMO_MEDIUM + ATMO_SURFACE + FS, transparent: true, depthWrite: false, depthTest: false,
+      glslVersion: GLSL3, vertexShader: PRECISION + VS, fragmentShader: PRECISION + ATMO_MEDIUM + ATMO_SURFACE + ARENA_GLSL + FS, transparent: true, depthWrite: false, depthTest: false,
       uniforms: { ...shared, uDepth: this.depth, uShift: { value: this.shift }, uRain: { value: this.rain }, uSnow: { value: this.snow }, uFall: { value: this.fall } },
     });
     this.mesh = new Mesh(g, m);

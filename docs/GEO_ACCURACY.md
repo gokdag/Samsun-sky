@@ -121,7 +121,7 @@ Samsun-Çarşamba Airport follows the [Turkish AIP](https://www.dhmi.gov.tr/AIPD
 | Büyük Cami | plan, dome of 15.90 m, two minarets of about 35 m | heights of the walls, ± 1 m | |
 | Onur Anıtı | rider 4.75 m, pedestal 4.10 m | pose, pedestal | |
 | Amazon monument | outlines, lions 10 m high | figure and pedestal, 12.5 m in all | pose and colour of the lions |
-| 19 Mayıs Stadium | outlines of wall, roof and pitch | heights, from one picture of 2019 | stands inside; height and walls of the hall next door |
+| 19 Mayıs Stadium | outlines of wall, roof and pitch; 33,919 seats | heights, from one picture of 2019 | tiers, aisles and rows inside; colours of the seats; scoreboards and floodlights; height and walls of the hall next door |
 | Sheraton | 115 m, 28 floors, outline | front | |
 | Clock towers | Samsun 16.5 m | their parts; Vezirköprü about 21 m | |
 | Göğceli mosque | 17.4 × 21.6 m, log walls on stones | roof, porch | |
@@ -162,6 +162,7 @@ There was no visit on the ground and no comparison with surveyed points.
 These things look plausible but are not measurements of the real place:
 
 - **Buildings**: footprints are real, heights are estimates (typical error 5 m against 563 tagged buildings, and only weakly related to the true height). Façades, roof shapes and the design of mosques are generic, apart from the landmarks above. Which windows are lit after sunset is invented. Street lights stand only on modelled bridges and their ramps.
+- **The match in the stadium** is invented from beginning to end: the game Gök Çevganı, both teams, the players, the kites, the spectators, the banners and the sounds. The floodlights hang where they light the pitch well; no source says where the real ones are.
 - **Trees**: positions, heights and the split into broadleaf and conifer come from data. Species and shapes are generic. In closed forest, trees are filled in between the crowns that could be told apart. Where the canopy map shows no single crowns, the positions are drawn by lot.
 - **Ground near the rider**: grass, soil, rock texture, reeds and paving are typical for the mapped land cover. In towns the colour of the satellite image decides whether the ground between the houses is paved or a yard. The satellite picture has 10 m pixels.
 - **Three dams** younger than the elevation data (19 Mayıs, Fındıcak, and one west of Ladik) have a typical cross-section at the mapped place. Quays are 2.2 m high and breakwaters 1.5 m.

@@ -2,6 +2,7 @@ import { WebGLRenderTarget, type Texture } from 'three';
 import './ui/style.css';
 import { App } from './app/App.ts';
 import { SPOTS } from './app/spots.ts';
+import { Arena, type Scene as Moment } from './cevgan/Arena.ts';
 import { t } from './app/strings.ts';
 import { h } from './ui/dom.ts';
 import { Engine } from './engine.ts';
@@ -28,6 +29,8 @@ interface View {
   yelkovan?: { right: number; up: number; ahead: number; yaw?: number; pitch?: number; bank?: number; pose?: Partial<Pose>; t?: number };
   /** Invented weather, the same over the whole region: whatever differs from a clear day without wind. */
   weather?: Partial<Air>;
+  /** A moment of the match in the stadium. */
+  match?: Moment;
 }
 const RAD = Math.PI / 180;
 
@@ -38,6 +41,7 @@ const quality = q.get('quality') as QualityName | null;
 async function bench(): Promise<void> {
   const engine = await Engine.create({ canvas, base, quality: quality ?? 'high', size });
   const companion = new Companion(engine);
+  const arena = new Arena(engine, base);
   let shown = 'null';
   const place = (v: View) => {
     const p = lonLatToWorld(v.lon, v.lat);
@@ -55,6 +59,13 @@ async function bench(): Promise<void> {
       engine.broom.group.rotation.set(0.05, -RAD * ((v.heading ?? 0) + (v.broom.yaw ?? 0)), -(v.broom.bank ?? 0) * RAD, 'YXZ');
     }
     if (v.broom?.wave !== undefined) engine.broom.show(v.broom.wave);
+    if (v.match) {
+      const o = arena.pose(v.match);
+      if (o) {
+        engine.position.set(o.x, o.y, o.z);
+        engine.look(o.heading, o.pitch);
+      }
+    }
     companion.show(v.yelkovan ? { ...v.yelkovan, heading: v.heading ?? 0 } : null);
     engine.terrain.uniforms.uDebug.value = v.debug ?? 0;
     const sky = JSON.stringify(v.weather ?? null);
@@ -95,6 +106,7 @@ async function bench(): Promise<void> {
   };
   (window as unknown as Record<string, unknown>).__sky = {
     engine,
+    arena,
     dump,
     /** GPU time of a settled view, whole and with one feature at a time switched off (tools/profile.mjs). */
     async profile(v: View, frames = 24, only?: string[]) {
@@ -112,6 +124,7 @@ async function bench(): Promise<void> {
         return +s[n >> 1].toFixed(2);
       };
       if (v.yelkovan) await companion.prepare();
+      if (v.match) await arena.prepare();
       await settle(v);
       await run(12);
       const off: Record<string, [() => void, () => void]> = {
@@ -122,6 +135,7 @@ async function bench(): Promise<void> {
         undergrowth: [() => (engine.undergrowth.group.visible = false), () => (engine.undergrowth.group.visible = true)],
         objectShadows: [() => (engine.objects.enabled = false), () => (engine.objects.enabled = true)],
         terrain: [() => (engine.terrain.mesh.visible = false), () => (engine.terrain.mesh.visible = true)],
+        ...(v.match ? { match: [() => (arena.hidden = true), () => (arena.hidden = false)], ...arena.parts() } : {}),
         msaa: [() => { engine.quality.samples = 0; engine.width = 0; engine.resize(); }, () => { engine.quality.samples = 4; engine.width = 0; engine.resize(); }],
       };
       const out: Record<string, number> = { all: await run(frames) };
@@ -146,6 +160,7 @@ async function bench(): Promise<void> {
     lonLatToWorld,
     async shot(v: View) {
       if (v.yelkovan || v.broom?.wave !== undefined) await companion.prepare();
+      if (v.match) await arena.prepare();
       await settle(v);
       engine.shadow.invalidate();
       engine.syncAdaptation = true;

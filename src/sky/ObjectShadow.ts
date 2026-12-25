@@ -71,6 +71,21 @@ export class ObjectShadow {
     this.scene.add(o);
   }
 
+  /** Draw something once into a corner, so that its first real use does not hold up a picture. */
+  touch(o: Object3D): void {
+    const r = this.renderer;
+    const auto = r.autoClear;
+    r.autoClear = false;
+    this.target.viewport.set(0, 0, 1, 1);
+    this.target.scissor.set(0, 0, 1, 1);
+    this.target.scissorTest = true;
+    r.setRenderTarget(this.target);
+    r.render(o, this.cam);
+    r.setRenderTarget(null);
+    r.autoClear = auto;
+    for (const c of this.cascades) c.stamp = -99;
+  }
+
   /** World -> clip for one cascade, expressed for camera-relative positions. */
   private matrix(c: Cascade, cam: Vector3, out: Matrix4, atlas: number): void {
     const { X, Y, L } = this;

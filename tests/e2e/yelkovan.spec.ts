@@ -120,7 +120,7 @@ test.describe('by thumb', () => {
     await page.getByRole('button', { name: /^(Uçuşa başla|Start flying)$/ }).tap();
     await page.waitForFunction(() => !document.querySelector('.veil')!.classList.contains('on') && globalThis.__sky.app.mode === 'fly', null, { timeout: 30_000 });
     await ready(page);
-    const button = page.locator('.touch .greet');
+    const button = page.locator('.touch .now').first();
     await expect(button).toBeHidden();
     await alongside(page);
     await expect(button).toBeVisible();

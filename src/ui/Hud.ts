@@ -2,6 +2,7 @@ import { num, t } from '../app/strings.ts';
 import { apparent, type Places } from '../app/Places.ts';
 import type { HeightField } from '../world/HeightField.ts';
 import { formatLatLon, gridConvergence, worldToLonLat } from '../core/geo.ts';
+import { h } from './dom.ts';
 import { MapView } from './MapView.ts';
 import { LIVE_CREDIT, SHORT_CREDIT } from './credits.ts';
 import { degrees, detail, skySign } from './skies.ts';
@@ -26,6 +27,16 @@ export interface HudState {
   other: { heading: number; gap: number; near: boolean } | null;
   /** Live weather at the place below; null without. */
   weather: Spell | null;
+}
+
+/** The match in the stadium, for its card. */
+export interface Card {
+  score: [number, number];
+  minutes: string;
+  half: number;
+  /** The player the rider flies beside. */
+  mate: string | null;
+  watching: boolean;
 }
 
 const DEG = 180 / Math.PI;
@@ -61,6 +72,13 @@ export class Hud {
   private speechUntil = 0;
   /** Where words of someone in the air stand, in pixels, while they do. */
   said: [number, number, number, number] | null = null;
+  private readonly match: HTMLElement;
+  private readonly points: [HTMLElement, HTMLElement];
+  private readonly minutes: HTMLElement;
+  private readonly mate: HTMLElement;
+  private shown = '';
+  /** The card of the match in pixels, while it shows. */
+  matchAt: [number, number, number, number] | null = null;
   readonly credit: HTMLButtonElement;
   readonly mapButton: HTMLButtonElement;
   private tick = 0;
@@ -96,7 +114,31 @@ export class Hud {
     this.speech.setAttribute('role', 'status');
     this.who = make('b', '', this.speech);
     this.words = make('q', '', this.speech);
+    this.match = make('div', 'match', this.el);
+    const board = make('div', 'score', this.match);
+    make('b', 'poyraz', board).textContent = 'Poyraz';
+    const left_ = make('strong', '', board);
+    this.minutes = make('span', '', board);
+    const right_ = make('strong', '', board);
+    make('b', 'lodos', board).textContent = 'Lodos';
+    this.points = [left_, right_];
+    this.mate = make('div', 'mate', this.match);
     this.translate();
+  }
+
+  /** Score, time and the two keys of the match. */
+  card(c: Card | null): void {
+    const key = c ? `${c.score}|${c.minutes}|${c.half}|${c.mate}|${c.watching}|${t('beside')}` : '';
+    if (key === this.shown) return;
+    this.shown = key;
+    this.match.classList.toggle('on', !!c);
+    this.matchAt = null;
+    if (!c) return;
+    this.points.forEach((e, i) => (e.textContent = String(c.score[i])));
+    this.minutes.replaceChildren(c.minutes, h('small', {}, t('halves').replace('{n}', String(c.half))));
+    this.mate.replaceChildren(...(c.watching ? [] : [h('kbd', {}, 'R'), c.mate ?? t('beside')]), h('kbd', {}, 'T'), t('watch'));
+    const { left, top, right, bottom } = this.match.getBoundingClientRect();
+    this.matchAt = [Math.max(1, left), top, right, bottom];
   }
 
   translate(): void {

@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, CatmullRomCurve3, DoubleSide, GLSL3, Group, Mesh, Quaternion, RawShaderMaterial, Vector3, type IUniform } from 'three';
+import { ARENA_GLSL } from '../cevgan/pitch.ts';
 import { PRECISION } from '../gfx/fullscreen.ts';
 import { surfaceNets, type NetMesh } from '../gfx/surfaceNets.ts';
 import { ATMO_MEDIUM, ATMO_SURFACE } from '../sky/atmosphere.glsl.ts';
@@ -62,6 +63,14 @@ void main() {
   vec3 ground = vec3(0.07, 0.075, 0.05) * (sunAt(alt) * gAir.x * max(uSunDir.y, 0.0) + skyIrradiance(vec3(0.0, 1.0, 0.0))) / PI;
   vec3 env = mix(ground, skyRadiance(vec3(r.x, max(r.y, 0.02), r.z)), smoothstep(-0.25, 0.25, r.y));
   c += (alb / PI * (skyIrradiance(n) + ground * PI * (0.5 - 0.5 * n.y)) + tint * env * Fa * (1.0 - rough * 0.6)) * ao;
+  if (uArena.w > 0.0 && inBowl(vRel)) {   // under the floodlights of the stadium
+    c += alb / PI * floodlight(vRel, n) * ao;
+    vec3 p = toArena(vRel);
+    for (int i = 0; i < 4; i++) {
+      vec4 b = bank(i, p); vec3 L = outOfArena(b.xyz), h2 = normalize(L + V); float l2 = max(dot(n, L), 0.0), q = max(dot(n, h2), 0.0); q = q * q * (a2 - 1.0) + 1.0;
+      c += tint * min(a2 / (PI * q * q) * 0.25 / ((l2 * (1.0 - k) + k) * (nv * (1.0 - k) + k)) * f0, 12.0) * b.w * l2 * ao;
+    }
+  }
   fragColor = vec4(c, 2.0); // in front of the clouds, see Clouds.render
 }`;
 
@@ -207,7 +216,7 @@ export class Broom {
   private clock = Infinity;
   private readonly material: RawShaderMaterial;
   constructor(shared: Record<string, IUniform>) {
-    const material = new RawShaderMaterial({ glslVersion: GLSL3, uniforms: { ...shared, uOpacity: { value: 1 } }, vertexShader: PRECISION + VS, fragmentShader: PRECISION + ATMO_MEDIUM + ATMO_SURFACE + SHADOW_GLSL + OBJECT_SHADOW_GLSL + FS, side: DoubleSide });
+    const material = new RawShaderMaterial({ glslVersion: GLSL3, uniforms: { ...shared, uOpacity: { value: 1 } }, vertexShader: PRECISION + VS, fragmentShader: PRECISION + ATMO_MEDIUM + ATMO_SURFACE + ARENA_GLSL + SHADOW_GLSL + OBJECT_SHADOW_GLSL + FS, side: DoubleSide });
     this.material = material;
     const g = build();
     this.group.add(this.mesh(g.broom), this.arm);

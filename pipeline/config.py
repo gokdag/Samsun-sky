@@ -48,8 +48,10 @@ URL = {
     "wsf3d": "https://download.geoservice.dlr.de/WSF3D/files/global/WSF3D_V02_BuildingHeight.tif",
     "gsw": "https://storage.googleapis.com/global-surface-water/downloads2021/occurrence/occurrence_30E_50Nv1_4_2021.tif",
     "terrarium": "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png",
+    "makehuman": "https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip",
 }
 OVERTURE = "2026-12-16.0"
+MPFB = "30c159e4632ce72a6c0c6ec9650987cf432608cc"  # commit of github.com/makehumancommunity/mpfb2
 UA = "samsun-sky-pipeline/1.0"
 
 

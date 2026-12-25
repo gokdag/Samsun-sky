@@ -10,6 +10,7 @@ import { Places, type PlaceData } from '../src/app/Places.ts';
 import { decodeHeights, readSections, type Sections } from '../src/data/tileformat.ts';
 import type { Manifest, Tile, TileStore } from '../src/data/TileStore.ts';
 import { HeightField, sampleTile } from '../src/world/HeightField.ts';
+import { hall } from '../src/cevgan/hall.ts';
 import { Solids } from '../src/world/Solids.ts';
 import { readStructures } from '../src/data/structure.worker.ts';
 import type { FlightEnv } from '../src/flight/Flight.ts';
@@ -121,6 +122,7 @@ export const built = (): FlightEnv => {
   const ground = (x: number, z: number, y = Infinity) => solids.shape(x, y, z, land(x, z)).floor;
   return {
     ...env(),
+    hall,
     ground,
     ceiling: (x, z, y) => solids.shape(x, y, z, land(x, z)).ceiling,
     inside: (x, z, y) => {

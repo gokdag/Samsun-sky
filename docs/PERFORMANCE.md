@@ -7,7 +7,8 @@ Measured on one computer on 23 December 2026, with the live weather, the bridges
 | | Result |
 |---|---|
 | 60 Hz, 1920 × 1080, all four quality levels | 60 pictures per second over all six landscapes of the tour, no picture missed |
-| All twelve landmarks at High | 60 pictures per second, no picture missed |
+| All thirteen places in the tab "Landmarks" at High | 60 pictures per second, no picture missed |
+| Flying beside a player and with the match camera, day and night, High | 60 pictures per second, longest gap 16.8 ms |
 | The tour at High in rain, snow or broken clouds, before the landmarks | 60 pictures per second, one single gap of 30 ms in rain |
 | Built-in 120 Hz display, High (the default), before the live weather | 120 pictures per second, evenly spaced |
 | Built-in 120 Hz display, Very high, before the live weather | an even 60 pictures per second at reduced resolution |
@@ -40,7 +41,7 @@ On this computer **High is the better choice than Very high**. Very high draws u
 
 ## At bridges, the airport and the landmarks
 
-With `famous` as its last argument, `flybench.mjs` takes off from the twelve places in the tab "Landmarks" and flies straight on for 1.5 seconds each.
+With `famous` as its last argument, `flybench.mjs` takes off from the places in the tab "Landmarks" and flies straight on for 1.5 seconds each.
 
 | High, window 1920 × 1080 | |
 |---|---|
@@ -49,6 +50,8 @@ With `famous` as its last argument, `flybench.mjs` takes off from the twelve pla
 | GPU | 8.1 ms (bird sanctuary) to 12.3 ms (flag pole of Kavak, with 151,000 trees around it) |
 | CPU | 1.0–2.1 ms |
 | Place ready after | 0.5–2.5 s |
+
+These figures are from before the match. With it, all thirteen places were flown again: 60 pictures per second everywhere, longest gap 27 ms at the stadium and at most 21 ms elsewhere, GPU 8.9 to 13.1 ms. At the airport and the tunnel the resolution was at 90 % that time.
 
 What the structures cost was measured in turns with the same view without them, as still pictures of 1600 × 900: 0.5 to 0.6 ms of GPU time over the city, at a viaduct, the airport and the ship, 0.4 ms at the stadium, and nothing measurable over forest, delta and sea.
 
@@ -112,6 +115,37 @@ Measured at High, before the bridges and landmarks were added.
 | Clouds carried on behind the edges of the broom and the hands | no difference over the city, 0.2 ms above the clouds |
 
 The first click on "Start flying" costs one pause of 130 to 280 ms, because the browser opens the sound device. That was the same before Yelkovan.
+
+## With the match in the stadium
+
+Measured in the running app at High, window 1920 × 1080, for six seconds each:
+
+| | Pictures per second | Longest gap | CPU, median and highest | GPU |
+|---|---|---|---|---|
+| Beside a player, afternoon | 60 | 16.8 ms | 2.7 and 5.7 ms | 11.1 ms |
+| Match camera, afternoon | 60 | 16.8 ms | 2.7 and 6.8 ms | 11.4 ms |
+| Beside a player, night | 60 | 16.8 ms | 2.5 and 5.7 ms | 6.5 ms |
+| Match camera, night | 60 | 16.8 ms | 2.5 and 6.6 ms | 6.5 ms |
+
+In Safari's engine, on a Retina window of 1512 × 860 drawn at 2268 × 1290, `node tools/webkit.mjs match` found 59.8 to 60 pictures per second. The longest gap was 36 ms, when the match camera went on just after nightfall, and at most 29 ms otherwise. Everything was there 3.8 s after the start.
+
+GPU time of still pictures, each measured once with the match and once with the empty stadium:
+
+| 1920 × 1080, High | With the match | Empty |
+|---|---|---|
+| Above the pitch, afternoon | 9.5 ms | 14.2 ms |
+| Above the pitch, night | 6.8 ms | 12.9 ms |
+| In front of the stand, afternoon | 9.0 ms | 14.5 ms |
+| In front of the stand, night | 6.4 ms | 13.2 ms |
+| From 130 m above, morning | 18.3 ms | 17.1 ms |
+
+The match is cheaper than the empty stadium because the app then knows what the stands hide, and leaves out the land and the clouds behind them. That does not help from above, where the match costs about 1 ms.
+
+The match itself takes 16 µs of processor time per step, 60 steps a second. Its files are 8.2 MB and are fetched only when the rider comes near. During a match the memory of the page stayed at 320 MB over 40 seconds. Longer matches in the browser were not watched.
+
+The tour was flown again with the match built in, in turns with the version before: 60 pictures per second on all six legs with both. The computer was busier than for the table above, so both lowered the resolution, down to 73 % with the match and 69 % without.
+
+On battery at 20 % Chrome drew 30 pictures per second on the tour. On mains power it was 60 again.
 
 ## Where the GPU time goes
 
@@ -246,6 +280,10 @@ node tools/webkit.mjs greeting
 
 ```bash
 node tools/webkit.mjs weather
+```
+
+```bash
+node tools/webkit.mjs match
 ```
 
 This one asks the real services once:

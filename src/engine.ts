@@ -1,4 +1,4 @@
-import { DataTexture, DepthTexture, FloatType, Frustum, HalfFloatType, LinearFilter, Matrix4, NoToneMapping, PerspectiveCamera, RedFormat, RGBAFormat, Scene, SRGBColorSpace, UnsignedByteType, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget, type IUniform, type Object3D, type Texture } from 'three';
+import { DataTexture, DepthTexture, FloatType, Frustum, HalfFloatType, LinearFilter, Matrix4, NoToneMapping, PerspectiveCamera, RedFormat, RGBAFormat, Scene, SRGBColorSpace, UnsignedByteType, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget, type InstancedBufferGeometry, type IUniform, type Mesh, type Object3D, type RawShaderMaterial, type Texture } from 'three';
 import { QUALITY, type Quality, type QualityName } from './core/quality.ts';
 import { gridConvergence, worldToLonLat } from './core/geo.ts';
 import { TileStore, type Manifest } from './data/TileStore.ts';
@@ -15,6 +15,7 @@ import { TerrainShadow } from './sky/TerrainShadow.ts';
 import { Buildings } from './world/Buildings.ts';
 import { HeightField } from './world/HeightField.ts';
 import { loadGround } from './world/ground.ts';
+import { AXIS } from './cevgan/pitch.ts';
 import { Broom } from './flight/Broom.ts';
 import { Lightning } from './weather/Lightning.ts';
 import { Precipitation } from './weather/Precipitation.ts';
@@ -83,6 +84,8 @@ export class Engine {
   width = 0;
   height = 0;
   frameId = 0;
+  /** Called before anything is drawn: move what throws shadows here. */
+  readonly onAdvance: ((dt: number) => void)[] = [];
   readonly onRender: ((dt: number) => void)[] = [];
   private target!: WebGLRenderTarget;
   private readonly frustum = new Frustum();
@@ -90,6 +93,10 @@ export class Engine {
   private sunKey = '';
   /** Light of the sun on level ground and of the open sky. */
   private daylight: [number, number] = [6, 1.5];
+  /** Walls and roofs hide the whole landscape in this direction (cevgan/Arena.ts). */
+  enclosed = false;
+  /** Daylight that reaches the ground here, clouds included, in the units of the sun. */
+  brightness = 12;
   /** How much further the eye opens because of the clouds. */
   private gloom = 1;
 
@@ -135,6 +142,8 @@ export class Engine {
       uCloudWin: { value: new Vector4(0, 0, 1e-5, 0) },
       uCirrusTex: { value: null },
       uGround: { value: null },
+      uArena: { value: new Vector4(1e6, 1e6, 0, 0) },
+      uArenaAxis: { value: new Vector2(...AXIS) },
     };
     this.terrain = new Terrain(this.store, this.shared);
     this.shared.uCam = this.terrain.uniforms.uCam;
@@ -223,6 +232,61 @@ export class Engine {
     }
   }
 
+  /**
+   * The same for something large, with all its levels of detail, whether shown or not: every program, picture and shape goes to the
+   * graphics card, a little with each frame. casters: what is drawn into the shadow maps.
+   */
+  async upload(objects: Object3D[], casters: Object3D[]): Promise<void> {
+    const r = this.renderer;
+    const next = () => new Promise(requestAnimationFrame);
+    const list = (from: Object3D[]) => from.flatMap((o) => {
+      const out: Mesh[] = [];
+      o.traverse((m) => (m as Mesh).isMesh && out.push(m as Mesh));
+      return out;
+    });
+    const all = [...list(objects).map((m) => [m, false] as const), ...list(casters).map((m) => [m, true] as const)];
+    const known = new Set<string>();
+    const pictures = new Set<Texture>();
+    for (const [m, dark] of all) {
+      const paint = m.material as RawShaderMaterial;
+      for (const { value } of Object.values(paint.uniforms)) if ((value as Texture | null)?.isTexture && !(value as Texture).isRenderTargetTexture && !(value as DepthTexture).isDepthTexture) pictures.add(value as Texture);
+      const key = `${paint.vertexShader}${paint.fragmentShader}${paint.side}${paint.transparent}${paint.alphaToCoverage}${dark}`;
+      if (known.has(key)) continue;
+      known.add(key);
+      // one at a time: Safari holds up the next picture until everything that was begun is compiled
+      r.setRenderTarget(this.target);
+      const compiled = r.compileAsync(m, this.camera, this.scene);
+      r.setRenderTarget(null);
+      await compiled;
+      await next();
+    }
+    for (const t of pictures) {
+      const { textures } = r.info.memory;
+      r.initTexture(t);
+      if (r.info.memory.textures > textures) await next();
+    }
+    let since = performance.now();
+    let many = 0;
+    for (const [m, dark] of all) {
+      const g = m.geometry as InstancedBufferGeometry;
+      const [was, count] = [m.visible, g.instanceCount];
+      m.visible = true;
+      if (count === 0) g.instanceCount = 1;
+      if (dark) this.objects.touch(m);
+      else {
+        r.setRenderTarget(this.target);
+        r.render(m, this.camera);
+        r.setRenderTarget(null);
+      }
+      m.visible = was;
+      if (count === 0) g.instanceCount = 0;
+      if (++many < 8 && performance.now() - since < 4) continue;
+      await next();
+      since = performance.now();
+      many = 0;
+    }
+  }
+
   /** heading: degrees clockwise from north, pitch: degrees above the horizon, roll: degrees. */
   look(heading: number, pitch: number, roll = 0): void {
     this.camera.rotation.set((pitch * Math.PI) / 180, (-heading * Math.PI) / 180, (-roll * Math.PI) / 180, 'YXZ');
@@ -255,6 +319,7 @@ export class Engine {
     const { sun, over, glow } = air.light;
     const light = direct * sun + diffuse * (1 - over) + (direct + diffuse) * over * glow;
     // the eye makes up for only part of what clouds take away: a rainy day stays a dark day
+    this.brightness = light;
     this.gloom = ((direct + diffuse) / light) ** 0.6;
     this.autoExposure = (4.3 / (direct + diffuse) ** 0.82) * this.gloom;
     // the air below clouds is lit by them and not by the sun
@@ -319,6 +384,7 @@ export class Engine {
     this.atmosphere.update(cam, p.y, this.width, this.height);
     this.shadow.update(p, this.atmosphere.sunDir);
     this.shared.uNight.value = Math.min(1, Math.max(0, (0.03 - this.sunElevation) / 0.12));
+    for (const f of this.onAdvance) f(dt);
     this.objects.update(p, this.forward, ground, this.atmosphere.sunDir, (x, z, rad) => {
       this.forest.prepareShadow(x, z, rad);
       this.buildings.prepareShadow(x, z, rad);
@@ -330,7 +396,11 @@ export class Engine {
     for (const f of this.onRender) f(dt);
     r.setRenderTarget(this.target);
     r.clear(true, true, false);
+    // inside the stadium nothing of the landscape is to be seen
+    const land = this.enclosed ? [this.terrain.mesh, this.forest.group, this.buildings.group, this.undergrowth.group].filter((o) => o.visible) : [];
+    for (const o of land) o.visible = false;
     r.render(this.scene, cam);
+    for (const o of land) o.visible = true;
     this.adapt(dt);
     this.post.exposure = this.autoExposure * this.adaptation * this.exposureBias;
     const image = this.clouds.render(cam, p, this.target.texture, this.target.depthTexture!);

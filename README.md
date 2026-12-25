@@ -1,6 +1,6 @@
 # Samsun Sky
 
-Fly a broom over the real province of Samsun, Türkiye, in the browser. The terrain, coastline, rivers, lakes, forests, roads and buildings come from open geodata. Bridges, tunnels, the airport and the landmarks of the province are modelled on top of it. There is no fixed route: you can go anywhere in the province.
+Fly a broom over the real province of Samsun, Türkiye, in the browser. The terrain, coastline, rivers, lakes, forests, roads and buildings come from open geodata. Bridges, tunnels, the airport and the landmarks of the province are modelled on top of it. There is no fixed route: you can go anywhere in the province. In the stadium of Samsun a match on brooms is always on, and you can fly along.
 
 [Demo video](artifacts/samsun-sky-demo.mp4) (27 s, 1080p, 60 fps), rendered with the app itself, before the live weather, the bridges and the landmarks were added.
 
@@ -8,7 +8,7 @@ Fly a broom over the real province of Samsun, Türkiye, in the browser. The terr
 
 You need Node 22.12 or newer and a browser with WebGL 2. The project was developed and tested with Google Chrome on an Apple M4 Pro, and checked there in the engine of Safari.
 
-The landscape comes with the repository: 14,338 files, about 635 MB, in `public/data`. The download therefore takes a while.
+The landscape comes with the repository: 14,359 files, about 643 MB, in `public/data`. The download therefore takes a while.
 
 ```bash
 git clone --depth 1 https://github.com/gokdag/Samsun-sky.git && cd Samsun-sky && npm install
@@ -24,7 +24,7 @@ Then open http://localhost:5188. For a production build:
 npm run build && npm run preview
 ```
 
-The build ends up in `dist/` as plain files (about 640 MB), which any web server can host.
+The build ends up in `dist/` as plain files (about 650 MB), which any web server can host.
 
 The app needs no API key. Only the live weather comes from other servers. Without a connection everything else works as usual.
 
@@ -39,6 +39,8 @@ The app needs no API key. Only the live weather comes from other servers. Withou
 | Brake and hover | hold `X` | button B |
 | Look around | hold the right mouse button | right stick |
 | Wave | `E` | button Y |
+| Fly beside a player, in the stadium | `R` | button X |
+| Match camera, in the stadium | `T` | button View |
 | Speed 14, 42, 90, 170, 320 m/s | `1` to `5` | |
 | Time of day ± 30 min | `[` `]` | |
 | Tour of the province | `K` | |
@@ -57,6 +59,18 @@ The start page has a second list, "Ünlü yerler / Landmarks": the Bandırma, th
 - Every bridge on the map has a deck, railings and piers. You can fly under them, land on them, and follow the roads through the tunnels. The broom finds the way into a tunnel by itself if you follow the road at up to 30 m/s, and at twice that speed into the two long tubes at Havza.
 - Bridges and tunnels stand where the map has them. How high a deck lies is calculated from what it has to cross, not measured.
 - The landmarks follow published dimensions and photographs. What no source says is assumed: [Geographic accuracy](docs/GEO_ACCURACY.md#bridges-tunnels-and-landmarks) lists it for each of them.
+
+## A match in the stadium
+
+Two teams of five play Gök Çevganı in the 19 Mayıs Stadium, day and night, one match after the other. The game was made for this app, with its own rules, players, names, kits and sounds. It takes up *çevgan*, the old game of riders with long curved sticks. Nothing of the kind is played in Samsun.
+
+- Poyraz (teal) and Lodos (orange) are named after two winds, the players after birds. They strike a wicker ball with a glowing core through the kite that hangs over the other end of the pitch. A match has two halves of four minutes.
+- Choose "Match in the stadium" on the start page, or fly there. The match goes on around you. The players avoid you, and the ball bounces off you.
+- Look at a player and press `R` to fly beside them. The mouse then turns your head. A flight key takes you back on your own way, and `R` with your eyes on somebody else takes you to them.
+- `T` shows the match camera: from the stands, behind a player or on the ball, with slow motion for hard shots.
+- After sunset four banks of floodlights go on one after another. Their glow is visible from afar.
+
+The settings have a switch that empties the stadium. What the app invents there is listed in [Geographic accuracy](docs/GEO_ACCURACY.md#what-is-not-real).
 
 ## Live weather
 
@@ -102,7 +116,7 @@ python3 -m venv .venv && .venv/bin/pip install -r pipeline/requirements.txt
 ```
 
 ```bash
-for s in osm dem chm s2 landcover heights buildings validation; do .venv/bin/python -I pipeline/fetch.py $s; done
+for s in osm dem chm s2 landcover heights buildings validation people; do .venv/bin/python -I pipeline/fetch.py $s; done
 ```
 
 ```bash

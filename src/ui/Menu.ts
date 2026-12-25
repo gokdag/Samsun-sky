@@ -151,7 +151,7 @@ export class Menu {
       return { row: h('label.row', {}, h('span', {}, label), i, out), i };
     };
     const slider = (...a: Parameters<typeof range>) => range(...a).row;
-    const check = (key: 'live' | 'invert' | 'assist' | 'labels' | 'broom' | 'film' | 'dynamic' | 'guest', label: string) => {
+    const check = (key: 'live' | 'invert' | 'assist' | 'labels' | 'broom' | 'film' | 'dynamic' | 'guest' | 'match', label: string) => {
       const i = h('input', { type: 'checkbox', checked: s[key] });
       i.addEventListener('change', () => this.host.set(key, i.checked));
       return h('label.row.check', {}, h('span', {}, label), i);
@@ -195,6 +195,7 @@ export class Menu {
         check('film', t('film')),
         check('invert', t('invert')),
         check('guest', t('guest')),
+        check('match', t('match')),
         check('dynamic', t('dynamic')),
         pick('quality', t('quality'), [['low', t('low')], ['medium', t('medium')], ['high', t('high')], ['ultra', t('ultra')]]),
         h('p.hint', {}, t('reload')),

@@ -1,8 +1,8 @@
 """Download raw open data into data-cache/ (idempotent, resumable).
 
-usage: python -I pipeline/fetch.py {osm|dem|chm|s2|landcover|sea|buildings|heights|validation} [...]
+usage: python -I pipeline/fetch.py {osm|dem|chm|s2|landcover|sea|buildings|heights|validation|people} [...]
 """
-import concurrent.futures as cf, json, math, os, subprocess, sys, time
+import concurrent.futures as cf, json, math, os, re, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config as C
 import numpy as np
@@ -186,6 +186,40 @@ def buildings():
                   TO '{out}.part' (FORMAT parquet, COMPRESSION zstd)""")
     os.replace(out + ".part", out)
     log("buildings", c.execute(f"SELECT source, count(*), count(height), count(num_floors) FROM '{out}' GROUP BY 1").fetchall())
+
+
+def people():
+    """Bodies for the match in the stadium: base mesh, targets and rigs that come with MPFB, and MakeHuman's asset pack. All of it is CC0."""
+    import hashlib, zipfile
+    d = os.path.join(C.CACHE, "makehuman")
+    commit, inside = C.MPFB, "src/mpfb/data/"
+    tree = f"{d}/tree-{commit[:8]}.json"
+    curl(f"https://api.github.com/repos/makehumancommunity/mpfb2/git/trees/{commit}?recursive=1", tree)
+    want = re.compile(r"(3dobjs/base\.obj|mesh_metadata/basemesh_vertex_groups\.json|rigs/standard/[\w.-]+|targets/"
+                      r"(cheek|chin|ears|expression|eyebrows|eyes|forehead|hands|head|macrodetails|mouth|neck|nose|torso)(/[\w-]+)*/[\w.-]+)")
+    with open(tree) as t:
+        files = {f["path"][len(inside):]: f["sha"] for f in json.load(t)["tree"] if f["type"] == "blob" and want.fullmatch(f["path"][len(inside):] if f["path"].startswith(inside) else "")}
+
+    def one(name, sha):
+        path = f"{d}/data/{name}"
+        curl(f"https://raw.githubusercontent.com/makehumancommunity/mpfb2/{commit}/{inside}{name}", path)
+        with open(path, "rb") as f:
+            body = f.read()
+        if hashlib.sha1(b"blob %d\0" % len(body) + body).hexdigest() != sha:
+            os.remove(path)
+            raise RuntimeError(f"{name} is not the file of commit {commit}")
+        return "ok"
+    with cf.ThreadPoolExecutor(12) as ex:
+        log("MPFB data files", len(list(ex.map(one, files, files.values()))))
+    pack = f"{d}/makehuman_system_assets_cc0.zip"
+    log("MakeHuman system assets", curl(C.URL["makehuman"], pack))
+    n = 0
+    with zipfile.ZipFile(pack) as z:
+        for m in z.infolist():
+            if re.fullmatch(r"(hair|eyebrows|eyelashes|eyes|teeth|skins)(/[\w-]+)*/[\w.-]+", m.filename):
+                z.extract(m, f"{d}/assets")
+                n += 1
+    log("files of the pack", n)
 
 
 if __name__ == "__main__":

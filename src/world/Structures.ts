@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, CustomBlending, DoubleSide, FrontSide,
 import { ROOT_SIZE, ROOT_X, ROOT_Z } from '../core/geo.ts';
 import type { StructureResult, StructureTile } from '../data/structure.worker.ts';
 import { PRECISION } from '../gfx/fullscreen.ts';
+import { ARENA_GLSL } from '../cevgan/pitch.ts';
 import { AIR_GLSL, SNOW_GLSL } from '../sky/air.glsl.ts';
 import { ATMO_MEDIUM, ATMO_SURFACE } from '../sky/atmosphere.glsl.ts';
 import { OBJECT_SHADOW_GLSL } from '../sky/ObjectShadow.ts';
@@ -62,7 +63,7 @@ export class Structures {
   constructor(private readonly base: string, shared: Record<string, IUniform>, private readonly range: number, shadowVP: Matrix4) {
     const u = (this.uniforms = { ...shared, uTile: { value: new Vector3() }, uLamp: { value: 0 } });
     const vertexShader = PRECISION + AIR_GLSL + PULL + STRUCT_VS;
-    const lib = ATMO_MEDIUM + ATMO_SURFACE + SHADOW_GLSL + OBJECT_SHADOW_GLSL + SNOW_GLSL;
+    const lib = ATMO_MEDIUM + ATMO_SURFACE + SHADOW_GLSL + OBJECT_SHADOW_GLSL + SNOW_GLSL + ARENA_GLSL;
     this.solid = new RawShaderMaterial({ glslVersion: GLSL3, uniforms: u, vertexShader, fragmentShader: PRECISION + lib + STRUCT_FS, side: FrontSide });
     // Railings are thinner than a pixel most of the time, so they are blended over the finished picture. Alpha stays as it was.
     this.fence = new RawShaderMaterial({ glslVersion: GLSL3, uniforms: u, vertexShader, fragmentShader: PRECISION + '#define FENCE\n' + lib + STRUCT_FS, side: FrontSide, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor });

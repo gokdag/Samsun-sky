@@ -21,7 +21,7 @@ test('offers the sights of Samsun as take-off places', async ({ sky }) => {
   await sky.page.getByRole('tab', { name: /^(Ünlü yerler|Landmarks)$/ }).click();
   await expect(sky.page.getByRole('tab', { name: /^(Ünlü yerler|Landmarks)$/ })).toHaveAttribute('aria-selected', 'true');
   const famous = await names();
-  expect(famous).toHaveLength(12);
+  expect(famous).toHaveLength(13);
   expect(famous.filter((n) => nature.includes(n))).toEqual([]);
   // the list can be left again, and the keyboard reaches both
   await sky.page.getByRole('tab', { name: /^(Doğa|Landscapes)$/ }).focus();

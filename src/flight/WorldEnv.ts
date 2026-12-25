@@ -4,6 +4,7 @@ import { CANOPY_CELLS } from '../data/trees.ts';
 import type { Buildings } from '../world/Buildings.ts';
 import type { HeightField } from '../world/HeightField.ts';
 import type { Solids } from '../world/Solids.ts';
+import { hall } from '../cevgan/hall.ts';
 import type { Box, FlightEnv, Opening } from './Flight.ts';
 
 /** The streamed world as the flight model sees it. */
@@ -32,6 +33,8 @@ export class WorldEnv implements FlightEnv {
   opening(x: number, y: number, z: number, dx: number, dz: number, low: number, high: number, reach: number, held?: number, slack?: number): Opening | null {
     return this.solids.opening(x, y, z, dx, dz, low, high, reach, this.floor, held, slack);
   }
+
+  readonly hall = hall;
 
   private readonly floor = (x: number, z: number) => this.ground(x, z);
 
