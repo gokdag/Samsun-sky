@@ -26,6 +26,8 @@ npm run build && npm run preview
 
 The build ends up in `dist/` as plain files (about 650 MB), which any web server can host.
 
+To host it on Vercel, import the GitHub repository there; `vercel.json` holds all the settings. Do not upload it with the `vercel` command on the free plan: that way takes no more than 100 MB.
+
 The app needs no API key. Only the live weather comes from other servers. Without a connection everything else works as usual.
 
 ## Controls
